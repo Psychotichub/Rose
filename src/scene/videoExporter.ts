@@ -113,13 +113,14 @@ function pickSupportedMimeType(
   const candidates = hasAudio
     ? highRes
       ? [
-          // Prioritize VP9 and High-Profile H.264 Level 5.2/5.1 for reliable 4K/1080p 60fps encoding
-          { mimeType: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+          // Always prefer MP4 (H.264 + AAC) first so iPhone/Safari/Photos/WhatsApp work natively
           { mimeType: 'video/mp4;codecs=avc1.640034,mp4a.40.2', ext: 'mp4' },
           { mimeType: 'video/mp4;codecs=avc1.640033,mp4a.40.2', ext: 'mp4' },
+          { mimeType: 'video/mp4;codecs=avc1.4d0032,mp4a.40.2', ext: 'mp4' },
           { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
           { mimeType: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
           { mimeType: 'video/mp4', ext: 'mp4' },
+          { mimeType: 'video/webm;codecs=vp9,opus', ext: 'webm' },
           { mimeType: 'video/webm;codecs=vp8,opus', ext: 'webm' },
           { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
           { mimeType: 'video/webm;codecs=vp8', ext: 'webm' },
@@ -137,11 +138,12 @@ function pickSupportedMimeType(
         ]
     : highRes
       ? [
-          { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
           { mimeType: 'video/mp4;codecs=avc1.640034', ext: 'mp4' },
           { mimeType: 'video/mp4;codecs=avc1.640033', ext: 'mp4' },
+          { mimeType: 'video/mp4;codecs=avc1.4d0032', ext: 'mp4' },
           { mimeType: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
           { mimeType: 'video/mp4', ext: 'mp4' },
+          { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
           { mimeType: 'video/webm;codecs=vp8', ext: 'webm' },
           { mimeType: 'video/webm', ext: 'webm' },
         ]
