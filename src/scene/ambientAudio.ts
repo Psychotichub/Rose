@@ -1,4 +1,4 @@
-export const DEFAULT_MUSIC_URL = '/assets/aistudio/Sia_-_Snowman__Official_Video___3__b1d65e3d.mp3';
+export const DEFAULT_MUSIC_URL = '/assets/minina/Sia_-_Snowman__Official_Video___3__b1d65e3d.mp3';
 export const DEFAULT_MUSIC_LABEL = 'Sia — Snowman';
 
 let cachedDefaultRawBuffer: ArrayBuffer | null = null;
