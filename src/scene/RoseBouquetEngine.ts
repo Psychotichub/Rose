@@ -14,7 +14,7 @@ import { buildLoveTextLayer, LoveTextSystem } from './loveTextLayer';
 import { BOUQUET_PALETTES, ROSE_PLACEMENTS } from './palettes';
 import { getPetalTextTexture } from './petalTextTexture';
 import { buildRose, BuiltRose } from './roseBuilder';
-import { BouquetPalette, PaletteId } from './types';
+import { AnimationStyleId, AnimationStyleOption, BouquetPalette, PaletteId } from './types';
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -38,6 +38,14 @@ interface CameraKeyframe {
   fov: number;
 }
 
+export const ANIMATION_STYLES: AnimationStyleOption[] = [
+  { id: 'cinema', name: 'Cinema', description: 'Sweeping 5-act crane reveal' },
+  { id: 'orbit', name: '360° Orbit', description: 'Continuous full-dome glide' },
+  { id: 'macro', name: 'Petal Drift', description: 'Close-up poetry sweep' },
+  { id: 'spiral', name: 'Spiral Rise', description: 'Helix ascending from heart' },
+  { id: 'heartbeat', name: 'Heartbeat', description: 'Tender pulsing hero frame' },
+];
+
 const CINEMATIC_KEYFRAMES: CameraKeyframe[] = [
   // Act I: Intimate low macro close-up on the awakening crimson rosebud
   { t: 0.0, yaw: -0.34, elev: -0.22, dist: 3.15, targetY: 0.72, targetZ: 0.92, fov: 35 },
@@ -53,6 +61,45 @@ const CINEMATIC_KEYFRAMES: CameraKeyframe[] = [
   { t: 0.88, yaw: 0.06, elev: 0.08, dist: 10.65, targetY: -0.25, targetZ: 0.0, fov: 42 },
   { t: 1.0, yaw: 0.0, elev: 0.06, dist: 10.65, targetY: -0.28, targetZ: 0.0, fov: 42 },
 ];
+
+const ORBIT_KEYFRAMES: CameraKeyframe[] = [
+  { t: 0.0, yaw: 0.0, elev: 0.14, dist: 9.6, targetY: 0.05, targetZ: 0.0, fov: 42 },
+  { t: 0.25, yaw: Math.PI * 0.5, elev: 0.28, dist: 10.4, targetY: -0.05, targetZ: 0.0, fov: 43 },
+  { t: 0.52, yaw: Math.PI, elev: 0.18, dist: 10.8, targetY: -0.12, targetZ: 0.0, fov: 43 },
+  { t: 0.78, yaw: Math.PI * 1.5, elev: 0.24, dist: 10.4, targetY: -0.1, targetZ: 0.0, fov: 42 },
+  { t: 1.0, yaw: Math.PI * 2.0, elev: 0.12, dist: 10.65, targetY: -0.22, targetZ: 0.0, fov: 42 },
+];
+
+const MACRO_KEYFRAMES: CameraKeyframe[] = [
+  { t: 0.0, yaw: -0.22, elev: 0.28, dist: 3.35, targetY: 0.76, targetZ: 0.92, fov: 35 },
+  { t: 0.24, yaw: 0.34, elev: 0.24, dist: 3.6, targetY: 0.86, targetZ: 0.82, fov: 36 },
+  { t: 0.45, yaw: -0.45, elev: 0.32, dist: 4.5, targetY: 1.25, targetZ: 0.32, fov: 38 },
+  { t: 0.66, yaw: 0.42, elev: -0.08, dist: 5.2, targetY: -0.65, targetZ: 0.45, fov: 37 },
+  { t: 0.86, yaw: -0.1, elev: 0.14, dist: 9.8, targetY: -0.18, targetZ: 0.0, fov: 42 },
+  { t: 1.0, yaw: 0.0, elev: 0.08, dist: 10.65, targetY: -0.26, targetZ: 0.0, fov: 42 },
+];
+
+const SPIRAL_KEYFRAMES: CameraKeyframe[] = [
+  { t: 0.0, yaw: -0.45, elev: -0.22, dist: 6.2, targetY: -1.62, targetZ: 0.35, fov: 39 },
+  { t: 0.28, yaw: Math.PI * 0.45, elev: -0.02, dist: 8.6, targetY: -0.55, targetZ: 0.1, fov: 41 },
+  { t: 0.56, yaw: Math.PI * 1.15, elev: 0.42, dist: 10.1, targetY: 0.45, targetZ: 0.0, fov: 43 },
+  { t: 0.8, yaw: Math.PI * 1.75, elev: 0.56, dist: 10.4, targetY: 0.25, targetZ: 0.0, fov: 43 },
+  { t: 1.0, yaw: Math.PI * 2.0, elev: 0.1, dist: 10.65, targetY: -0.26, targetZ: 0.0, fov: 42 },
+];
+
+const HEARTBEAT_KEYFRAMES: CameraKeyframe[] = [
+  { t: 0.0, yaw: -0.06, elev: 0.06, dist: 10.2, targetY: -0.18, targetZ: 0.0, fov: 42 },
+  { t: 0.5, yaw: 0.08, elev: 0.1, dist: 9.9, targetY: -0.2, targetZ: 0.0, fov: 41 },
+  { t: 1.0, yaw: 0.0, elev: 0.06, dist: 10.45, targetY: -0.25, targetZ: 0.0, fov: 42 },
+];
+
+const STYLE_KEYFRAMES: Record<AnimationStyleId, CameraKeyframe[]> = {
+  cinema: CINEMATIC_KEYFRAMES,
+  orbit: ORBIT_KEYFRAMES,
+  macro: MACRO_KEYFRAMES,
+  spiral: SPIRAL_KEYFRAMES,
+  heartbeat: HEARTBEAT_KEYFRAMES,
+};
 
 function createBacklightTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -104,6 +151,7 @@ export class RoseBouquetEngine {
 
   private isPlaying = true;
   private playbackSpeed = 1.0;
+  private animationStyle: AnimationStyleId = 'cinema';
   private timeline = TIMELINE_START; // TIMELINE_START -> 1.0 (internal raw timeline)
   private elapsed = 0.0;
   private lastFrameTs = 0;
@@ -341,8 +389,14 @@ export class RoseBouquetEngine {
       }
     }
 
-    // Subtle breathing pulse on volumetric backlight aura
-    const auraPulse = 0.28 + 0.1 * Math.sin(this.elapsed * 0.8) + 0.12 * this.timeline;
+    // Subtle breathing pulse on volumetric backlight aura (stronger lub-dub in Heartbeat style)
+    let auraPulse = 0.28 + 0.1 * Math.sin(this.elapsed * 0.8) + 0.12 * this.timeline;
+    if (this.animationStyle === 'heartbeat') {
+      const beatPhase = (this.elapsed * 0.92) % 1.0;
+      const lub = Math.exp(-Math.pow((beatPhase - 0.12) * 15, 2));
+      const dub = Math.exp(-Math.pow((beatPhase - 0.28) * 18, 2)) * 0.65;
+      auraPulse = 0.24 + (lub + dub) * 0.34 + 0.1 * this.timeline;
+    }
     this.auraMaterial.opacity = auraPulse;
 
     this.controls.update();
@@ -369,9 +423,28 @@ export class RoseBouquetEngine {
   };
 
   private updateAllSubsystems(delta: number) {
-    // Gentle floating buoyancy for the whole bouquet
-    this.bouquetRoot.position.y = Math.sin(this.elapsed * 0.72) * 0.08;
-    this.bouquetRoot.rotation.y = Math.sin(this.elapsed * 0.28) * 0.04;
+    // Style-responsive bouquet buoyancy & gentle pulse
+    let floatAmp = 0.08;
+    let swayAmp = 0.04;
+    let scalePulse = 1.0;
+    if (this.animationStyle === 'heartbeat') {
+      const beatPhase = (this.elapsed * 0.92) % 1.0;
+      const lub = Math.exp(-Math.pow((beatPhase - 0.12) * 15, 2));
+      const dub = Math.exp(-Math.pow((beatPhase - 0.28) * 18, 2)) * 0.6;
+      scalePulse = 1.0 + (lub + dub) * 0.036;
+      floatAmp = 0.11;
+      swayAmp = 0.065;
+    } else if (this.animationStyle === 'orbit' || this.animationStyle === 'spiral') {
+      floatAmp = 0.1;
+      swayAmp = 0.025;
+    } else if (this.animationStyle === 'macro') {
+      floatAmp = 0.06;
+      swayAmp = 0.055;
+    }
+
+    this.bouquetRoot.position.y = Math.sin(this.elapsed * 0.72) * floatAmp;
+    this.bouquetRoot.rotation.y = Math.sin(this.elapsed * 0.28) * swayAmp;
+    this.bouquetRoot.scale.setScalar(scalePulse);
 
     for (const rose of this.roses) {
       rose.updateState(this.timeline, this.elapsed);
@@ -395,11 +468,18 @@ export class RoseBouquetEngine {
     this.playbackSpeed = speed;
   }
 
+  public setAnimationStyle(style: AnimationStyleId) {
+    if (this.animationStyle === style) return;
+    this.animationStyle = style;
+    this.showcaseAngle = 0.0;
+    this.userHasOrbited = false;
+  }
+
   private computeCameraPose(
     tRaw: number,
     includeMotion: boolean,
   ): { fov: number; showcaseBlend: number } {
-    const kf = CINEMATIC_KEYFRAMES;
+    const kf = STYLE_KEYFRAMES[this.animationStyle];
     let a = kf[0];
     let b = kf[kf.length - 1];
     for (let i = 0; i < kf.length - 1; i++) {
@@ -416,15 +496,33 @@ export class RoseBouquetEngine {
 
     let yaw = THREE.MathUtils.lerp(a.yaw, b.yaw, ease);
     let elev = THREE.MathUtils.lerp(a.elev, b.elev, ease);
-    const distBase = THREE.MathUtils.lerp(a.dist, b.dist, ease);
+    let distBase = THREE.MathUtils.lerp(a.dist, b.dist, ease);
     let targetY = THREE.MathUtils.lerp(a.targetY, b.targetY, ease);
     const targetZ = THREE.MathUtils.lerp(a.targetZ, b.targetZ, ease);
     const desiredFov = THREE.MathUtils.lerp(a.fov, b.fov, ease);
 
-    const showcaseBlend = smoothstep(0.92, 1.0, tRaw);
+    const showcaseBlend =
+      this.animationStyle === 'orbit'
+        ? 1.0
+        : this.animationStyle === 'heartbeat'
+          ? 0.0
+          : smoothstep(0.92, 1.0, tRaw);
+
     if (includeMotion) {
-      yaw += this.showcaseAngle + Math.sin(this.elapsed * 0.28) * 0.04;
-      elev += Math.sin(this.elapsed * 0.21) * 0.045;
+      if (this.animationStyle === 'heartbeat') {
+        const beatPhase = (this.elapsed * 0.92) % 1.0;
+        const lub = Math.exp(-Math.pow((beatPhase - 0.12) * 15, 2));
+        const dub = Math.exp(-Math.pow((beatPhase - 0.28) * 18, 2)) * 0.55;
+        distBase -= (lub + dub) * 0.55;
+        yaw += Math.sin(this.elapsed * 0.35) * 0.08;
+        elev += Math.sin(this.elapsed * 0.25) * 0.05;
+      } else if (this.animationStyle === 'macro') {
+        yaw += this.showcaseAngle + Math.sin(this.elapsed * 0.38) * 0.08;
+        elev += Math.sin(this.elapsed * 0.29) * 0.06;
+      } else {
+        yaw += this.showcaseAngle + Math.sin(this.elapsed * 0.28) * 0.04;
+        elev += Math.sin(this.elapsed * 0.21) * 0.045;
+      }
     }
 
     // Exact trigonometric fit so both flower edges and crown/ribbon stay in frame
@@ -432,9 +530,25 @@ export class RoseBouquetEngine {
     const aspect = Math.max(0.32, this.camera.aspect);
     const tanV = Math.tan(THREE.MathUtils.degToRad(desiredFov * 0.5));
     const tanH = tanV * aspect;
-    const bouquetReveal = smoothstep(0.28, 0.5, tRaw);
-    const requiredHalfW = THREE.MathUtils.lerp(2.15, 3.85, bouquetReveal);
-    const requiredHalfH = THREE.MathUtils.lerp(1.9, 3.65, bouquetReveal);
+
+    let bouquetReveal = smoothstep(0.28, 0.5, tRaw);
+    let requiredHalfW = THREE.MathUtils.lerp(2.15, 3.85, bouquetReveal);
+    let requiredHalfH = THREE.MathUtils.lerp(1.9, 3.65, bouquetReveal);
+
+    if (this.animationStyle === 'orbit' || this.animationStyle === 'heartbeat') {
+      bouquetReveal = 1.0;
+      requiredHalfW = 3.85;
+      requiredHalfH = 3.65;
+    } else if (this.animationStyle === 'spiral') {
+      bouquetReveal = smoothstep(0.15, 0.45, tRaw);
+      requiredHalfW = THREE.MathUtils.lerp(2.8, 3.85, bouquetReveal);
+      requiredHalfH = THREE.MathUtils.lerp(2.3, 3.65, bouquetReveal);
+    } else if (this.animationStyle === 'macro') {
+      bouquetReveal = smoothstep(0.68, 0.9, tRaw);
+      requiredHalfW = THREE.MathUtils.lerp(1.95, 3.85, bouquetReveal);
+      requiredHalfH = THREE.MathUtils.lerp(1.75, 3.65, bouquetReveal);
+    }
+
     const minFitDist = Math.max(requiredHalfW / tanH, requiredHalfH / tanV);
     const dist = Math.max(distBase, minFitDist);
 

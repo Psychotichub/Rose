@@ -1,5 +1,13 @@
 export type PaletteId = 'crimson' | 'sapphire' | 'champagne' | 'autumn';
 
+export type AnimationStyleId = 'cinema' | 'orbit' | 'macro' | 'spiral' | 'heartbeat';
+
+export interface AnimationStyleOption {
+  id: AnimationStyleId;
+  name: string;
+  description: string;
+}
+
 export interface RoseColorSet {
   velvet: string; // Deep occluded petal base
   inner: string; // Inner rose body

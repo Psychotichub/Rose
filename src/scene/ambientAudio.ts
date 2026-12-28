@@ -1,18 +1,21 @@
-export const MUSIC_URL = '/assets/aistudio/Sia_-_Snowman__Official_Video___3__b1d65e3d.mp3';
+export const DEFAULT_MUSIC_URL = '/assets/aistudio/Sia_-_Snowman__Official_Video___3__b1d65e3d.mp3';
+export const DEFAULT_MUSIC_LABEL = 'Sia — Snowman';
 
-let cachedRawBuffer: ArrayBuffer | null = null;
-let rawBufferPromise: Promise<ArrayBuffer> | null = null;
+let cachedDefaultRawBuffer: ArrayBuffer | null = null;
+let defaultBufferPromise: Promise<ArrayBuffer> | null = null;
+
+let activeCustomRawBuffer: ArrayBuffer | null = null;
+let activeCustomUrl: string | null = null;
 
 /**
- * Fetches the bundled soundtrack once and returns a fresh ArrayBuffer copy
- * so Web Audio decodeAudioData can safely detach its buffer on each export.
+ * Fetches the bundled default soundtrack once and caches its raw bytes.
  */
-async function fetchMusicArrayBuffer(): Promise<ArrayBuffer> {
-  if (cachedRawBuffer) {
-    return cachedRawBuffer.slice(0);
+async function fetchDefaultArrayBuffer(): Promise<ArrayBuffer> {
+  if (cachedDefaultRawBuffer) {
+    return cachedDefaultRawBuffer.slice(0);
   }
-  if (!rawBufferPromise) {
-    rawBufferPromise = fetch(MUSIC_URL)
+  if (!defaultBufferPromise) {
+    defaultBufferPromise = fetch(DEFAULT_MUSIC_URL)
       .then((res) => {
         if (!res.ok) {
           throw new Error(`Failed to load music track (${res.status})`);
@@ -20,29 +23,31 @@ async function fetchMusicArrayBuffer(): Promise<ArrayBuffer> {
         return res.arrayBuffer();
       })
       .then((buf) => {
-        cachedRawBuffer = buf;
+        cachedDefaultRawBuffer = buf;
         return buf;
       })
       .catch((err) => {
-        rawBufferPromise = null;
+        defaultBufferPromise = null;
         throw err;
       });
   }
-  const buf = await rawBufferPromise;
+  const buf = await defaultBufferPromise;
   return buf.slice(0);
 }
 
 /**
- * Decodes the soundtrack into an AudioBuffer bound to the given AudioContext
- * for frame-accurate muxing during video export.
+ * Decodes whichever soundtrack is currently active (user-uploaded or default Snowman)
+ * into an AudioBuffer bound to the given AudioContext for video export muxing.
  */
 export async function loadMusicBuffer(ctx: AudioContext): Promise<AudioBuffer> {
-  const copy = await fetchMusicArrayBuffer();
+  const copy = activeCustomRawBuffer
+    ? activeCustomRawBuffer.slice(0)
+    : await fetchDefaultArrayBuffer();
   return ctx.decodeAudioData(copy);
 }
 
 /**
- * Streams the attached soundtrack (Sia - Snowman) for live listening.
+ * Streams the active soundtrack (default Sia - Snowman or user-chosen audio file).
  * Starts automatically with the animation; if the browser blocks unmuted autoplay,
  * it cleanly unlocks on the very first interaction anywhere on the page.
  */
@@ -55,15 +60,36 @@ export class AmbientAudio {
   private unlockListenersBound = false;
   private readonly targetVolume = 0.72;
 
+  private getCurrentUrl(): string {
+    return activeCustomUrl ?? DEFAULT_MUSIC_URL;
+  }
+
   private ensureElement(): HTMLAudioElement {
     if (!this.audio) {
-      const el = new Audio(MUSIC_URL);
+      const el = new Audio(this.getCurrentUrl());
       el.loop = true;
       el.preload = 'auto';
       el.volume = 0;
       this.audio = el;
     }
     return this.audio;
+  }
+
+  private swapSource(url: string) {
+    const el = this.ensureElement();
+    this.clearFade();
+    el.pause();
+    el.src = url;
+    el.volume = 0;
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Ignore seek before metadata ready
+    }
+    el.load();
+    if (this.isEnabled && this.isAnimationPlaying && !this.pausedForExport) {
+      this.startPlayback();
+    }
   }
 
   private clearFade() {
@@ -142,6 +168,50 @@ export class AmbientAudio {
     } else {
       this.fadeTo(this.targetVolume, 350);
     }
+  }
+
+  /**
+   * Switches both live playback and future video exports to a user-selected audio file.
+   * Validates the file by attempting a quick AudioContext decode check when available.
+   */
+  public async setCustomFile(file: File): Promise<string> {
+    const buffer = await file.arrayBuffer();
+
+    // Quick validation that the browser can actually decode this audio for export
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      const probe = new AudioCtx();
+      try {
+        await probe.decodeAudioData(buffer.slice(0));
+      } finally {
+        void probe.close().catch(() => {});
+      }
+    }
+
+    const nextUrl = URL.createObjectURL(file);
+    if (activeCustomUrl) {
+      URL.revokeObjectURL(activeCustomUrl);
+    }
+    activeCustomRawBuffer = buffer;
+    activeCustomUrl = nextUrl;
+
+    // Enable sound when user intentionally picks a new song
+    this.isEnabled = true;
+    this.swapSource(nextUrl);
+
+    return file.name.replace(/\.[^/.]+$/, '');
+  }
+
+  /** Restores the default Snowman track for both live playback and export. */
+  public resetToDefault() {
+    if (activeCustomUrl) {
+      URL.revokeObjectURL(activeCustomUrl);
+      activeCustomUrl = null;
+    }
+    activeCustomRawBuffer = null;
+    this.swapSource(DEFAULT_MUSIC_URL);
   }
 
   public toggle(enable: boolean) {
@@ -224,5 +294,10 @@ export class AmbientAudio {
       this.audio.load();
       this.audio = null;
     }
+    if (activeCustomUrl) {
+      URL.revokeObjectURL(activeCustomUrl);
+      activeCustomUrl = null;
+    }
+    activeCustomRawBuffer = null;
   }
 }

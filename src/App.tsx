@@ -5,25 +5,29 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   Code2,
   Download,
   Heart,
+  Music2,
   Pause,
   Pencil,
   Play,
   RotateCcw,
+  Sparkles,
   Square,
+  Upload,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { AmbientAudio, loadMusicBuffer } from './scene/ambientAudio';
+import { AmbientAudio, DEFAULT_MUSIC_LABEL, loadMusicBuffer } from './scene/ambientAudio';
 import { BOUQUET_PALETTES } from './scene/palettes';
-import { RoseBouquetEngine } from './scene/RoseBouquetEngine';
+import { ANIMATION_STYLES, RoseBouquetEngine } from './scene/RoseBouquetEngine';
 import { SHADER_CODE_LINES } from './scene/shaderCode';
-import { PaletteId } from './scene/types';
+import { AnimationStyleId, PaletteId } from './scene/types';
 import {
   canExportVideo,
   startVideoExport,
@@ -34,6 +38,19 @@ import {
 const PALETTE_LIST: PaletteId[] = ['crimson', 'sapphire', 'champagne', 'autumn'];
 const SPEED_OPTIONS = [0.5, 1, 1.5] as const;
 const CUSTOM_TEXT_STORAGE_KEY = 'rosea_custom_text_v1';
+const ANIMATION_STYLE_STORAGE_KEY = 'rosea_animation_style_v1';
+
+function loadAnimationStyle(): AnimationStyleId {
+  try {
+    const raw = window.localStorage.getItem(ANIMATION_STYLE_STORAGE_KEY);
+    if (raw && ANIMATION_STYLES.some((s) => s.id === raw)) {
+      return raw as AnimationStyleId;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'cinema';
+}
 
 const DEFAULT_CUSTOM_TEXT = {
   dedicationPrefix: 'For',
@@ -89,7 +106,13 @@ export default function App() {
 
   const [exportOpen, setExportOpen] = useState(false);
   const [textOpen, setTextOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [animationStyle, setAnimationStyle] = useState<AnimationStyleId>(() => loadAnimationStyle());
   const [customText, setCustomText] = useState<CustomText>(() => loadCustomText());
+  const [trackLabel, setTrackLabel] = useState(DEFAULT_MUSIC_LABEL);
+  const [isCustomTrack, setIsCustomTrack] = useState(false);
+  const [isLoadingTrack, setIsLoadingTrack] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
   const [exportWithCode, setExportWithCode] = useState(true);
   const [exportFormat, setExportFormat] = useState<VideoFormat>('portrait');
   const [isPreparingExport, setIsPreparingExport] = useState(false);
@@ -97,6 +120,7 @@ export default function App() {
   const [exportError, setExportError] = useState<string | null>(null);
   const recorderRef = useRef<VideoRecorderHandle | null>(null);
   const exportAudioCtxRef = useRef<AudioContext | null>(null);
+  const musicInputRef = useRef<HTMLInputElement | null>(null);
   const isMountedRef = useRef(true);
   const exportSupported = canExportVideo();
 
@@ -107,6 +131,14 @@ export default function App() {
       // Ignore storage quota or privacy-mode errors
     }
   }, [customText]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ANIMATION_STYLE_STORAGE_KEY, animationStyle);
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+  }, [animationStyle]);
 
   const activePalette = BOUQUET_PALETTES[paletteId];
   const currentSpeed = SPEED_OPTIONS[speedIndex];
@@ -125,6 +157,7 @@ export default function App() {
         onProgress: (val) => setProgress(val),
         onWebglError: () => setWebglError(true),
       });
+      engine.setAnimationStyle(loadAnimationStyle());
       engineRef.current = engine;
     } catch {
       setWebglError(true);
@@ -222,6 +255,38 @@ export default function App() {
     const next = !showLoveText;
     setShowLoveText(next);
     engineRef.current?.setLoveTextVisible(next);
+  };
+
+  const handleMusicFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !audioRef.current) return;
+
+    setTrackError(null);
+    setIsLoadingTrack(true);
+    try {
+      const cleanName = await audioRef.current.setCustomFile(file);
+      if (isMountedRef.current) {
+        setTrackLabel(cleanName || 'Custom audio');
+        setIsCustomTrack(true);
+        setAudioOn(true);
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setTrackError('Could not load this audio file. Try MP3, WAV, or M4A.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsLoadingTrack(false);
+      }
+    }
+  };
+
+  const handleResetMusic = () => {
+    setTrackError(null);
+    audioRef.current?.resetToDefault();
+    setTrackLabel(DEFAULT_MUSIC_LABEL);
+    setIsCustomTrack(false);
   };
 
   const closeExportAudioCtx = () => {
@@ -468,64 +533,84 @@ export default function App() {
 
       {/* Collapsible Bottom Control Dock (zero backdrop-filter over WebGL) */}
       <div
-        className="pointer-events-none absolute left-1/2 z-20 flex flex-col items-center transition-transform duration-300"
+        className="pointer-events-none absolute left-1/2 z-20 flex flex-col items-center"
         style={{
-          bottom: showCode ? 'calc(min(22vh, 210px) + 12px)' : '20px',
-          transform: `translate(-50%, ${dockOpen ? '0px' : 'calc(100% - 74px)'})`,
-          transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          bottom: showCode ? 'calc(min(22vh, 210px) + 12px)' : '16px',
+          transform: 'translateX(-50%)',
         }}
       >
         {/* Stylish personal signature floating delicately above controls */}
         {(customText.signaturePrefix.trim() || customText.signatureName.trim()) && (
           <div
-            className="pointer-events-none mb-2.5 flex items-center gap-3 whitespace-nowrap max-w-[94vw]"
-            style={{
-              textShadow: `0 0 18px ${activePalette.accentHex}88, 0 0 6px rgba(255,240,246,0.35)`,
-            }}
+            className={`pointer-events-none grid transition-all duration-300 ${
+              dockOpen ? 'grid-rows-[1fr] opacity-100 mb-2.5' : 'grid-rows-[0fr] opacity-0 mb-0'
+            }`}
+            style={{ transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' }}
           >
-            <span
-              aria-hidden="true"
-              className="h-px w-8 sm:w-12 shrink-0"
-              style={{
-                background:
-                  'linear-gradient(to right, rgba(255,242,246,0), rgba(255,226,236,0.55))',
-              }}
-            />
-            <p className="flex items-baseline gap-2 text-[#fff2f6] truncate">
-              {customText.signaturePrefix.trim() && (
+            <div className="overflow-hidden">
+              <div
+                className="flex items-center justify-center gap-3 whitespace-nowrap max-w-[94vw]"
+                style={{
+                  textShadow: `0 0 18px ${activePalette.accentHex}88, 0 0 6px rgba(255,240,246,0.35)`,
+                }}
+              >
                 <span
-                  className="text-base sm:text-[18px] italic font-medium tracking-[0.04em] text-[#ffe9f2]/85"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {customText.signaturePrefix.trim()}
-                </span>
-              )}
-              {customText.signaturePrefix.trim() && customText.signatureName.trim() && (
-                <span aria-hidden="true" className="text-xs text-[#ffdca8]/70">
-                  —
-                </span>
-              )}
-              {customText.signatureName.trim() && (
-                <span className="text-sm sm:text-[15px] font-medium tracking-[0.14em] text-[#fff6f9]">
-                  {customText.signatureName.trim()}
-                </span>
-              )}
-            </p>
-            <span
-              aria-hidden="true"
-              className="h-px w-8 sm:w-12 shrink-0"
-              style={{
-                background:
-                  'linear-gradient(to left, rgba(255,242,246,0), rgba(255,226,236,0.55))',
-              }}
-            />
+                  aria-hidden="true"
+                  className="h-px w-8 sm:w-12 shrink-0"
+                  style={{
+                    background:
+                      'linear-gradient(to right, rgba(255,242,246,0), rgba(255,226,236,0.55))',
+                  }}
+                />
+                <p className="flex items-baseline gap-2 text-[#fff2f6] truncate">
+                  {customText.signaturePrefix.trim() && (
+                    <span
+                      className="text-base sm:text-[18px] italic font-medium tracking-[0.04em] text-[#ffe9f2]/85"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      {customText.signaturePrefix.trim()}
+                    </span>
+                  )}
+                  {customText.signaturePrefix.trim() && customText.signatureName.trim() && (
+                    <span aria-hidden="true" className="text-xs text-[#ffdca8]/70">
+                      —
+                    </span>
+                  )}
+                  {customText.signatureName.trim() && (
+                    <span className="text-sm sm:text-[15px] font-medium tracking-[0.14em] text-[#fff6f9]">
+                      {customText.signatureName.trim()}
+                    </span>
+                  )}
+                </p>
+                <span
+                  aria-hidden="true"
+                  className="h-px w-8 sm:w-12 shrink-0"
+                  style={{
+                    background:
+                      'linear-gradient(to left, rgba(255,242,246,0), rgba(255,226,236,0.55))',
+                  }}
+                />
+              </div>
+            </div>
           </div>
         )}
 
         <button
           type="button"
-          onClick={() => setDockOpen((prev) => !prev)}
-          className="pointer-events-auto mb-1.5 flex items-center gap-1.5 rounded-full border border-white/12 px-3 py-1 text-[11px] font-medium text-white/75 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-white/70 whitespace-nowrap shrink-0 cursor-pointer"
+          onClick={() =>
+            setDockOpen((prev) => {
+              const next = !prev;
+              if (!next) {
+                setTextOpen(false);
+                setExportOpen(false);
+                setStyleOpen(false);
+              }
+              return next;
+            })
+          }
+          className={`pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/12 px-3 py-1 text-[11px] font-medium text-white/75 transition-all duration-300 hover:text-white focus-visible:outline-2 focus-visible:outline-white/70 whitespace-nowrap shrink-0 cursor-pointer ${
+            dockOpen ? 'mb-1.5' : 'mb-0'
+          }`}
           style={{ backgroundColor: 'rgba(12, 7, 13, 0.86)' }}
           aria-expanded={dockOpen}
           aria-label={dockOpen ? 'Hide controls' : 'Show controls'}
@@ -544,10 +629,21 @@ export default function App() {
         </button>
 
         <div
+          className={`grid transition-all duration-300 ${
+            dockOpen
+              ? 'grid-rows-[1fr] opacity-100 pointer-events-auto'
+              : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+          }`}
+          style={{ transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' }}
+          aria-hidden={!dockOpen}
+        >
+          <div className="overflow-hidden">
+
+        <div
           className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-center gap-x-2 gap-y-2 sm:gap-3 rounded-2xl border border-white/12 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-2xl"
           style={{
             backgroundColor: 'rgba(12, 7, 13, 0.88)',
-            maxWidth: 'min(920px, 95vw)',
+            maxWidth: 'min(980px, 95vw)',
           }}
         >
           {/* Playback controls */}
@@ -646,6 +742,27 @@ export default function App() {
               type="button"
               onClick={() => {
                 setExportOpen(false);
+                setTextOpen(false);
+                setStyleOpen((prev) => !prev);
+              }}
+              className={`flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white/70 whitespace-nowrap shrink-0 cursor-pointer ${
+                styleOpen
+                  ? 'bg-white/15 text-white'
+                  : 'text-white/75 hover:bg-white/10 hover:text-white'
+              }`}
+              title="Change animation style"
+              aria-expanded={styleOpen}
+              aria-label="Change animation style"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span className="hidden md:inline">Style</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExportOpen(false);
+                setStyleOpen(false);
+                setTrackError(null);
                 setTextOpen((prev) => !prev);
               }}
               className={`flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white/70 whitespace-nowrap shrink-0 cursor-pointer ${
@@ -653,12 +770,12 @@ export default function App() {
                   ? 'bg-white/15 text-white'
                   : 'text-white/75 hover:bg-white/10 hover:text-white'
               }`}
-              title="Edit dedication and name"
+              title="Edit text and music"
               aria-expanded={textOpen}
-              aria-label="Edit dedication and name"
+              aria-label="Edit text and music"
             >
               <Pencil className="h-4 w-4" />
-              <span className="hidden md:inline">Text</span>
+              <span className="hidden md:inline">Edit</span>
             </button>
             <button
               type="button"
@@ -683,8 +800,8 @@ export default function App() {
                   ? 'bg-white/15 text-white'
                   : 'text-white/75 hover:bg-white/10 hover:text-white'
               }`}
-              title={audioOn ? 'Mute Snowman music' : 'Play Snowman music'}
-              aria-label={audioOn ? 'Mute Snowman music' : 'Play Snowman music'}
+              title={audioOn ? `Mute ${trackLabel}` : `Play ${trackLabel}`}
+              aria-label={audioOn ? `Mute ${trackLabel}` : `Play ${trackLabel}`}
               aria-pressed={audioOn}
             >
               {audioOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -704,6 +821,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setTextOpen(false);
+                  setStyleOpen(false);
                   setExportError(null);
                   setExportOpen((prev) => !prev);
                 }}
@@ -721,22 +839,86 @@ export default function App() {
             )}
           </div>
         </div>
+          </div>
+        </div>
 
-        {/* Clean Text Customization Popover (no backdrop-filter over WebGL) */}
-        {textOpen && !isRecording && (
+        {/* Hidden audio file picker for custom soundtrack */}
+        <input
+          ref={musicInputRef}
+          type="file"
+          accept="audio/*"
+          onChange={(e) => void handleMusicFileChange(e)}
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+
+        {/* Clean Animation Style Popover (no backdrop-filter over WebGL) */}
+        {dockOpen && styleOpen && !isRecording && (
           <div
-            className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,310px)] rounded-2xl border border-white/14 p-4 text-left shadow-2xl"
+            className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,300px)] rounded-2xl border border-white/14 p-3.5 text-left shadow-2xl"
             style={{ backgroundColor: 'rgba(14, 8, 16, 0.96)' }}
             role="dialog"
-            aria-label="Edit dedication and name"
+            aria-label="Animation style"
+          >
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
+              <h2 className="text-sm font-medium text-[#fff4f8]">Animation Style</h2>
+              <button
+                type="button"
+                onClick={() => setStyleOpen(false)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                aria-label="Close style menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-2.5 flex flex-col gap-1.5">
+              {ANIMATION_STYLES.map((style) => {
+                const isSelected = style.id === animationStyle;
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    onClick={() => {
+                      setAnimationStyle(style.id);
+                      engineRef.current?.setAnimationStyle(style.id);
+                    }}
+                    className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-white/14 text-white border border-white/16'
+                        : 'border border-transparent text-white/75 hover:bg-white/8 hover:text-white'
+                    }`}
+                    aria-pressed={isSelected}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium leading-tight">{style.name}</div>
+                      <div className="mt-0.5 text-[11px] text-white/50 truncate">
+                        {style.description}
+                      </div>
+                    </div>
+                    {isSelected && <Check className="h-4 w-4 text-rose-300 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Clean Text & Music Customization Popover (no backdrop-filter over WebGL) */}
+        {dockOpen && textOpen && !isRecording && (
+          <div
+            className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,316px)] rounded-2xl border border-white/14 p-4 text-left shadow-2xl"
+            style={{ backgroundColor: 'rgba(14, 8, 16, 0.96)' }}
+            role="dialog"
+            aria-label="Edit text and music"
           >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h2 className="text-sm font-medium text-[#fff4f8]">Edit Text</h2>
+              <h2 className="text-sm font-medium text-[#fff4f8]">Customize</h2>
               <button
                 type="button"
                 onClick={() => setTextOpen(false)}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
-                aria-label="Close text editor"
+                aria-label="Close customize menu"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -815,13 +997,51 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-1">
+              <div className="pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-medium text-white/55">
+                    Background music
+                  </span>
+                  {isCustomTrack && (
+                    <button
+                      type="button"
+                      onClick={handleResetMusic}
+                      className="text-[11px] text-white/55 transition-colors hover:text-white cursor-pointer"
+                    >
+                      Use default
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2">
+                  <Music2 className="h-3.5 w-3.5 text-rose-300/80 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-xs text-white/85" title={trackLabel}>
+                    {trackLabel}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isLoadingTrack}
+                    onClick={() => musicInputRef.current?.click()}
+                    className="flex h-7 items-center gap-1 rounded-lg bg-white/12 px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-white/20 disabled:opacity-60 disabled:cursor-wait shrink-0 cursor-pointer"
+                  >
+                    <Upload className="h-3 w-3" />
+                    {isLoadingTrack ? 'Loading...' : 'Change'}
+                  </button>
+                </div>
+                {trackError && (
+                  <p className="mt-1.5 text-[11px] text-rose-300">{trackError}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-0.5">
                 <button
                   type="button"
-                  onClick={() => setCustomText(DEFAULT_CUSTOM_TEXT)}
+                  onClick={() => {
+                    setCustomText(DEFAULT_CUSTOM_TEXT);
+                    if (isCustomTrack) handleResetMusic();
+                  }}
                   className="text-[11px] text-white/55 transition-colors hover:text-white cursor-pointer"
                 >
-                  Reset to default
+                  Reset all
                 </button>
                 <button
                   type="button"
@@ -836,7 +1056,7 @@ export default function App() {
         )}
 
         {/* Clean Video Export Popover (no backdrop-filter over WebGL) */}
-        {exportOpen && !isRecording && (
+        {dockOpen && exportOpen && !isRecording && (
           <div
             className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,310px)] rounded-2xl border border-white/14 p-4 text-left shadow-2xl"
             style={{ backgroundColor: 'rgba(14, 8, 16, 0.96)' }}
@@ -891,6 +1111,21 @@ export default function App() {
                   </div>
                 </div>
 
+                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/4 px-2.5 py-2">
+                  <Music2 className="h-3.5 w-3.5 text-rose-300/80 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-white/80" title={trackLabel}>
+                    {trackLabel}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isLoadingTrack}
+                    onClick={() => musicInputRef.current?.click()}
+                    className="text-[11px] font-medium text-rose-200/90 transition-colors hover:text-white disabled:opacity-60 shrink-0 cursor-pointer"
+                  >
+                    {isLoadingTrack ? 'Loading...' : 'Change'}
+                  </button>
+                </div>
+
                 {exportError && (
                   <p className="text-xs text-rose-300">{exportError}</p>
                 )}
@@ -917,7 +1152,7 @@ export default function App() {
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-white/45">
-                  Replays the full 18s bloom with Snowman music attached and automatically downloads your video when finished.
+                  Replays the full 18s bloom with {trackLabel} attached and automatically downloads your video when finished.
                 </p>
               </div>
             )}
