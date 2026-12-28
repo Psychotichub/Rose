@@ -436,6 +436,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [-0.14, -0.32, -0.34],
     stemEndOffset: [-0.08, -3.42],
     seed: 4.9,
+    hasLeaves: true,
   },
   // Top right-back orchid rose
   {
@@ -453,6 +454,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [0.28, -0.3, -0.32],
     stemEndOffset: [0.18, -3.4],
     seed: 6.1,
+    hasLeaves: true,
   },
   // Far-left soft lavender-pink rose
   {
@@ -506,6 +508,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [-0.54, -0.78, 0.08],
     stemEndOffset: [-0.26, -3.52],
     seed: 9.5,
+    hasLeaves: true,
   },
   // Lower center terracotta-coral rose just above the golden bow
   {
@@ -540,6 +543,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [0.56, -0.74, 0.08],
     stemEndOffset: [0.24, -3.52],
     seed: 11.9,
+    hasLeaves: true,
   },
   // Inner upper-left crimson accent bud
   {
@@ -593,6 +597,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [-0.48, -0.45, -0.5],
     stemEndOffset: [-0.28, -3.46],
     seed: 16.8,
+    hasLeaves: true,
   },
   // Back upper-right coral rose
   {
@@ -610,6 +615,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [0.46, -0.44, -0.52],
     stemEndOffset: [0.28, -3.45],
     seed: 18.1,
+    hasLeaves: true,
   },
   // Back lower-left peach rose
   {
@@ -663,6 +669,7 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     stemControlOffset: [0.0, -0.62, -0.44],
     stemEndOffset: [0.0, -3.48],
     seed: 22.3,
+    hasLeaves: true,
   },
   // Back crown lavender rose bridging top gap
   {

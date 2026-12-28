@@ -14,7 +14,14 @@ import { buildLoveTextLayer, LoveTextSystem } from './loveTextLayer';
 import { BOUQUET_PALETTES, ROSE_PLACEMENTS } from './palettes';
 import { getPetalTextTexture } from './petalTextTexture';
 import { buildRose, BuiltRose } from './roseBuilder';
-import { AnimationStyleId, AnimationStyleOption, BouquetPalette, PaletteId } from './types';
+import {
+  AnimationStyleId,
+  AnimationStyleOption,
+  BouquetPalette,
+  FlowerStyleId,
+  FlowerStyleOption,
+  PaletteId,
+} from './types';
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -44,6 +51,14 @@ export const ANIMATION_STYLES: AnimationStyleOption[] = [
   { id: 'macro', name: 'Petal Drift', description: 'Close-up poetry sweep' },
   { id: 'spiral', name: 'Spiral Rise', description: 'Helix ascending from heart' },
   { id: 'heartbeat', name: 'Heartbeat', description: 'Tender pulsing hero frame' },
+];
+
+export const FLOWER_STYLES: FlowerStyleOption[] = [
+  { id: 'rose', name: 'Rose', description: 'Velvet spiral unfurling bloom' },
+  { id: 'lotus', name: 'Lotus', description: 'Tiered serene water blossom' },
+  { id: 'tulip', name: 'Tulip', description: 'Tall sculpted goblet chalice' },
+  { id: 'lily', name: 'Lily', description: 'Star-burst reflexed petals' },
+  { id: 'sakura', name: 'Sakura', description: 'Fluttering cherry blossom' },
 ];
 
 const CINEMATIC_KEYFRAMES: CameraKeyframe[] = [
@@ -152,6 +167,9 @@ export class RoseBouquetEngine {
   private isPlaying = true;
   private playbackSpeed = 1.0;
   private animationStyle: AnimationStyleId = 'cinema';
+  private flowerStyle: FlowerStyleId = 'rose';
+  private loveTextEnabled = true;
+  private petalTextTexture: THREE.Texture;
   private timeline = TIMELINE_START; // TIMELINE_START -> 1.0 (internal raw timeline)
   private elapsed = 0.0;
   private lastFrameTs = 0;
@@ -164,6 +182,11 @@ export class RoseBouquetEngine {
   private _desiredPos = new THREE.Vector3();
   private _desiredTarget = new THREE.Vector3();
   private lastFov = 42;
+  private prevCamAzimuth: number | null = null;
+  private prevCamPolar: number | null = null;
+  private windX = 0;
+  private windZ = 0;
+  private windStrength = 0;
   private callbacks: EngineCallbacks;
   private lastReportedProgress = -1;
   private reportAccum = 0;
@@ -175,10 +198,12 @@ export class RoseBouquetEngine {
     container: HTMLElement,
     initialPaletteId: PaletteId,
     callbacks: EngineCallbacks = {},
+    initialFlowerStyle: FlowerStyleId = 'rose',
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.palette = BOUQUET_PALETTES[initialPaletteId];
+    this.flowerStyle = initialFlowerStyle;
 
     // Detect software WebGL via renderer string (for pacing/cost only; identical scene content)
     this.isSoftwareGl = (() => {
@@ -250,15 +275,11 @@ export class RoseBouquetEngine {
     this.bouquetRoot.position.z = 0.45;
     this.scene.add(this.bouquetRoot);
 
-    const petalTextTexture = getPetalTextTexture(
+    this.petalTextTexture = getPetalTextTexture(
       this.renderer.capabilities.getMaxAnisotropy(),
     );
 
-    for (const placement of ROSE_PLACEMENTS) {
-      const built = buildRose(placement, this.palette, this.pixelRatio, petalTextTexture);
-      this.roses.push(built);
-      this.bouquetRoot.add(built.group);
-    }
+    this.rebuildFlowers();
 
     this.ribbonSystem = buildRibbonAndHeart(this.palette, this.pixelRatio);
     this.bouquetRoot.add(this.ribbonSystem.group);
@@ -446,10 +467,56 @@ export class RoseBouquetEngine {
     this.bouquetRoot.rotation.y = Math.sin(this.elapsed * 0.28) * swayAmp;
     this.bouquetRoot.scale.setScalar(scalePulse);
 
-    for (const rose of this.roses) {
-      rose.updateState(this.timeline, this.elapsed);
+    // Compute smooth rotational wind drag from manual orbiting or auto-camera rotation
+    const dx = this.camera.position.x - this.controls.target.x;
+    const dy = this.camera.position.y - this.controls.target.y;
+    const dz = this.camera.position.z - this.controls.target.z;
+    const dist = Math.max(0.1, Math.hypot(dx, dy, dz));
+    const azim = Math.atan2(dx, dz);
+    const polar = Math.acos(THREE.MathUtils.clamp(dy / dist, -1, 1));
+
+    let azimSpeed = 0;
+    let polarSpeed = 0;
+    const safeDelta = Math.max(0.008, delta);
+    if (this.prevCamAzimuth !== null && this.prevCamPolar !== null) {
+      const dAzimRaw = azim - this.prevCamAzimuth;
+      const dAzim = Math.atan2(Math.sin(dAzimRaw), Math.cos(dAzimRaw));
+      const dPolar = polar - this.prevCamPolar;
+      azimSpeed = THREE.MathUtils.clamp(dAzim / safeDelta, -3.2, 3.2);
+      polarSpeed = THREE.MathUtils.clamp(dPolar / safeDelta, -2.2, 2.2);
     }
-    this.ribbonSystem.updateState(this.timeline, this.elapsed);
+    this.prevCamAzimuth = azim;
+    this.prevCamPolar = polar;
+
+    const ambientGust = 0.25 + 0.25 * Math.sin(this.elapsed * 0.28);
+    const targetWindX = THREE.MathUtils.clamp(
+      azimSpeed * 0.55 + Math.sin(this.elapsed * 0.62) * 0.14,
+      -1.35,
+      1.35,
+    );
+    const targetWindZ = THREE.MathUtils.clamp(
+      polarSpeed * 0.45 + Math.cos(this.elapsed * 0.48) * 0.11,
+      -1.1,
+      1.1,
+    );
+    const speedMag = Math.min(1.0, Math.hypot(azimSpeed, polarSpeed) * 0.42);
+    const targetStrength = THREE.MathUtils.clamp(ambientGust * 0.45 + speedMag, 0, 1);
+
+    const windDamp = 1 - Math.exp(-4.2 * Math.max(0.001, delta));
+    this.windX += (targetWindX - this.windX) * windDamp;
+    this.windZ += (targetWindZ - this.windZ) * windDamp;
+    this.windStrength += (targetStrength - this.windStrength) * windDamp;
+
+    for (const rose of this.roses) {
+      rose.updateState(this.timeline, this.elapsed, this.windX, this.windZ, this.windStrength);
+    }
+    this.ribbonSystem.updateState(
+      this.timeline,
+      this.elapsed,
+      this.windX,
+      this.windZ,
+      this.windStrength,
+    );
     this.accentFlowers.updateState(this.timeline, this.elapsed);
     this.butterflies.updateState(this.timeline, this.elapsed, delta);
     this.loveText.updateState(this.timeline, this.elapsed);
@@ -466,6 +533,34 @@ export class RoseBouquetEngine {
 
   public setSpeed(speed: number) {
     this.playbackSpeed = speed;
+  }
+
+  private rebuildFlowers() {
+    for (const rose of this.roses) {
+      this.bouquetRoot.remove(rose.group);
+      rose.dispose();
+    }
+    this.roses = [];
+
+    for (const placement of ROSE_PLACEMENTS) {
+      const built = buildRose(
+        placement,
+        this.palette,
+        this.pixelRatio,
+        this.petalTextTexture,
+        this.flowerStyle,
+      );
+      built.setTextEnabled(this.loveTextEnabled);
+      this.roses.push(built);
+      this.bouquetRoot.add(built.group);
+    }
+  }
+
+  public setFlowerStyle(style: FlowerStyleId) {
+    if (this.flowerStyle === style) return;
+    this.flowerStyle = style;
+    this.rebuildFlowers();
+    this.updateAllSubsystems(0.016);
   }
 
   public setAnimationStyle(style: AnimationStyleId) {
@@ -575,6 +670,8 @@ export class RoseBouquetEngine {
     this.camera.fov = pose.fov;
     this.camera.updateProjectionMatrix();
     this.controls.update();
+    this.prevCamAzimuth = null;
+    this.prevCamPolar = null;
   }
 
   public setTimeline(value: number) {
@@ -619,6 +716,7 @@ export class RoseBouquetEngine {
   }
 
   public setLoveTextVisible(visible: boolean) {
+    this.loveTextEnabled = visible;
     this.loveText.setVisible(visible);
     for (const rose of this.roses) {
       rose.setTextEnabled(visible);

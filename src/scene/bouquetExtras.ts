@@ -22,12 +22,23 @@ const SPARKLE_VERT = /* glsl */ `
   uniform float uPixelRatio;
   uniform float uReveal;
   uniform float uTwinkleStrength;
+  uniform vec3 uWindVec;
+  uniform float uWindFlex;
 
   varying vec3 vColor;
   varying float vAlpha;
 
   void main() {
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vec3 pos = position;
+    if (uWindFlex > 0.001) {
+      float tailFlex = smoothstep(-0.08, -1.25, pos.y);
+      float ribbonWave = sin(uTime * 1.85 + pos.x * 2.1 + pos.y * 3.4) * (0.04 + 0.095 * uWindVec.z);
+      float ribbonDepth = cos(uTime * 1.35 + pos.x * 1.7 + pos.y * 2.8) * (0.03 + 0.075 * uWindVec.z);
+      pos.x += (ribbonWave + uWindVec.x * 0.34) * tailFlex * uWindFlex;
+      pos.z += (ribbonDepth + uWindVec.y * 0.24) * tailFlex * uWindFlex;
+    }
+
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     float twinkle = (1.0 - uTwinkleStrength) + uTwinkleStrength * (0.65 + 0.35 * sin(uTime * 4.5 + aSeed * 43.0));
     float distScale = 230.0 / max(1.0, -mvPos.z);
     gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle, 0.9, 18.0);
@@ -87,7 +98,13 @@ const TRAIL_FRAG = /* glsl */ `
 export interface RibbonAndHeartSystem {
   group: THREE.Group;
   updatePalette: (palette: BouquetPalette) => void;
-  updateState: (timeline: number, elapsed: number) => void;
+  updateState: (
+    timeline: number,
+    elapsed: number,
+    windX?: number,
+    windZ?: number,
+    windStrength?: number,
+  ) => void;
   dispose: () => void;
 }
 
@@ -223,6 +240,8 @@ export function buildRibbonAndHeart(
       uReveal: { value: 0 },
       uTwinkleStrength: { value: 0.42 },
       uOpacity: { value: 1 },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+      uWindFlex: { value: 1.0 },
     },
     transparent: true,
     depthTest: true,
@@ -294,6 +313,8 @@ export function buildRibbonAndHeart(
       uReveal: { value: 0 },
       uTwinkleStrength: { value: 0.35 },
       uOpacity: { value: 1 },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+      uWindFlex: { value: 0.0 },
     },
     transparent: true,
     depthTest: true,
@@ -330,7 +351,13 @@ export function buildRibbonAndHeart(
     hColAttr.needsUpdate = true;
   };
 
-  const updateState = (timeline: number, elapsed: number) => {
+  const updateState = (
+    timeline: number,
+    elapsed: number,
+    windX = 0,
+    windZ = 0,
+    windStrength = 0,
+  ) => {
     const ribReveal = smoothstep(0.6, 0.8, timeline);
     const heartReveal = smoothstep(0.68, 0.86, timeline);
     group.visible = ribReveal > 0.005;
@@ -344,6 +371,7 @@ export function buildRibbonAndHeart(
 
     ribMat.uniforms.uTime.value = elapsed;
     ribMat.uniforms.uReveal.value = ribReveal;
+    ribMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
     heartMat.uniforms.uTime.value = elapsed;
     heartMat.uniforms.uReveal.value = heartReveal;
   };
@@ -431,6 +459,8 @@ export function buildAccentFlowers(
       uReveal: { value: 0 },
       uTwinkleStrength: { value: 0.35 },
       uOpacity: { value: 1 },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+      uWindFlex: { value: 0.0 },
     },
     transparent: true,
     depthTest: true,
@@ -563,6 +593,8 @@ function createSingleButterfly(
         uReveal: { value: 1 },
         uTwinkleStrength: { value: 0.3 },
         uOpacity: { value: 0.95 },
+        uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+        uWindFlex: { value: 0.0 },
       },
       transparent: true,
       depthTest: true,
@@ -862,6 +894,8 @@ export function buildAtmosphere(
       uReveal: { value: 1 },
       uTwinkleStrength: { value: 0.55 },
       uOpacity: { value: 0.88 },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+      uWindFlex: { value: 0.0 },
     },
     transparent: true,
     depthTest: true,
@@ -917,6 +951,8 @@ export function buildAtmosphere(
       uReveal: { value: 0 },
       uTwinkleStrength: { value: 0.65 },
       uOpacity: { value: 0.92 },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+      uWindFlex: { value: 0.0 },
     },
     transparent: true,
     depthTest: true,

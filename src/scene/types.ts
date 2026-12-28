@@ -8,6 +8,14 @@ export interface AnimationStyleOption {
   description: string;
 }
 
+export type FlowerStyleId = 'rose' | 'lotus' | 'tulip' | 'lily' | 'sakura';
+
+export interface FlowerStyleOption {
+  id: FlowerStyleId;
+  name: string;
+  description: string;
+}
+
 export interface RoseColorSet {
   velvet: string; // Deep occluded petal base
   inner: string; // Inner rose body

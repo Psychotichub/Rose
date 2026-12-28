@@ -1,20 +1,33 @@
 import * as THREE from 'three';
-import { BouquetPalette, RoseColorSet, RosePlacement } from './types';
+import { BouquetPalette, FlowerStyleId, RoseColorSet, RosePlacement } from './types';
 
 const GOLDEN_ANGLE = 2.399963229728653;
 
-/** Deterministic pseudo-random helper so rose stippling stays consistent */
+function flowerAnimCode(style: FlowerStyleId): number {
+  switch (style) {
+    case 'lotus':
+      return 1;
+    case 'tulip':
+      return 2;
+    case 'lily':
+      return 3;
+    case 'sakura':
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+/** Deterministic pseudo-random helper so flower stippling stays consistent */
 function hash1(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
   return s - Math.floor(s);
 }
 
 /**
- * Evaluate a single 3D rose petal point in local rose space.
- * Rose faces +Y when upright (then rotated in bouquet placement).
- * `u` in [-1, 1] across width, `v` in [0, 1] base -> top rim.
- * `petalT` in [0, 1] innermost -> outermost petal.
- * `bloom` in [0, 1] closed bud -> full bloomed rose.
+ * Evaluate a single 3D flower petal point in local flower space.
+ * Supports Rose, Lotus, Tulip, Lily, and Sakura silhouettes.
+ * Flower faces +Y when upright (then rotated in bouquet placement).
  */
 function evaluatePetalPoint(
   out: THREE.Vector3,
@@ -24,9 +37,176 @@ function evaluatePetalPoint(
   petalCount: number,
   bloom: number,
   seed: number,
+  flowerStyle: FlowerStyleId,
   surfaceOffset = 0,
 ): void {
   const petalT = petalCount > 1 ? petalIndex / (petalCount - 1) : 0;
+
+  if (flowerStyle === 'lotus') {
+    const tiers = petalCount >= 22 ? 4 : 3;
+    const perTier = Math.max(5, Math.round(petalCount / tiers));
+    const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
+    const tierFrac = tiers > 1 ? tierIdx / (tiers - 1) : 0;
+    const idxInTier = petalIndex % perTier;
+    const angle =
+      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.4;
+
+    const budTilt = 0.08 + tierFrac * 0.32;
+    const openTilt = 0.34 + tierFrac * 1.12;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth = THREE.MathUtils.lerp(0.24, 0.44, tierFrac);
+    const petalLength = THREE.MathUtils.lerp(0.76, 1.14, tierFrac);
+    // Pointed boat-shaped sacred lotus petal
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.72) * (1.0 - Math.pow(v, 3.2) * 0.22);
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * v;
+
+    const cupZ = 0.22 * u * u * Math.sin(v * Math.PI) + 0.045 * Math.exp(-u * u * 22.0) * v;
+    const innerCurve = -0.18 * (1.0 - bloom) * Math.pow(v, 2.0);
+    const tipCurl = Math.pow(v, 2.6) * (0.06 + 0.22 * bloom * tierFrac);
+    const radialBase = THREE.MathUtils.lerp(0.08, 0.24, tierFrac);
+
+    const zLocal = radialBase - cupZ + innerCurve + tipCurl + surfaceOffset;
+    const yLocal = pyLocal - tierFrac * 0.1 * bloom;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT - 0.12;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'tulip') {
+    const tiers = 2;
+    const perTier = Math.max(3, Math.ceil(petalCount / tiers));
+    const tierIdx = Math.min(1, Math.floor(petalIndex / perTier));
+    const idxInTier = petalIndex % perTier;
+    const angle =
+      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.35;
+
+    // Closed egg goblet opening into a graceful royal chalice
+    const budTilt = 0.02 + tierIdx * 0.08;
+    const openTilt = 0.24 + tierIdx * 0.32;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth = THREE.MathUtils.lerp(0.46, 0.56, tierIdx);
+    const petalLength = THREE.MathUtils.lerp(1.16, 1.08, tierIdx);
+    const widthProfile = Math.pow(Math.sin(Math.min(1, v * 0.94) * Math.PI), 0.58) * (0.45 + 0.62 * Math.sin(v * Math.PI * 0.72));
+
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * v;
+
+    // Deep sculptural goblet cup bowing outward mid-petal and curving gently back inward near rim
+    const bellyBulge = Math.sin(v * Math.PI) * (0.28 + 0.08 * tierIdx);
+    const cupZ = 0.3 * u * u * (0.35 + 0.65 * Math.sin(v * Math.PI));
+    const lipFlare = Math.pow(Math.max(0, (v - 0.68) / 0.32), 2.0) * 0.16 * bloom;
+    const inwardTip = -0.26 * (1.0 - bloom * 0.68) * Math.pow(v, 2.35);
+    const radialBase = THREE.MathUtils.lerp(0.06, 0.13, tierIdx);
+
+    const zLocal = radialBase + bellyBulge - cupZ + inwardTip + lipFlare + surfaceOffset;
+    const yLocal = pyLocal - 0.06;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT - 0.14;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'lily') {
+    const tiers = petalCount >= 9 ? 2 : 2;
+    const perTier = Math.max(3, Math.ceil(petalCount / tiers));
+    const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
+    const idxInTier = petalIndex % perTier;
+    const angle =
+      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.25;
+
+    const budTilt = 0.08 + tierIdx * 0.14;
+    const openTilt = 0.68 + tierIdx * 0.34;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth = THREE.MathUtils.lerp(0.28, 0.38, tierIdx);
+    const petalLength = THREE.MathUtils.lerp(1.26, 1.18, tierIdx);
+    // Slender tapering star-shaped stargazer blade
+    const widthProfile = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.85) * (1.0 - v * 0.12);
+    const edgeWave = Math.sin(v * Math.PI * 4.5 + petalIndex) * 0.032 * Math.abs(u) * Math.pow(v, 0.9);
+
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * v;
+
+    // Prominent dramatic outward reflex curl and raised central keel
+    const reflex = Math.pow(v, 1.95) * (0.14 + 0.66 * bloom);
+    const keel = 0.06 * Math.exp(-u * u * 16.0) * (1.0 - v * 0.35);
+    const cupZ = 0.14 * u * u * (1.0 - v * 0.65);
+    const radialBase = 0.05 + tierIdx * 0.06;
+
+    const zLocal = radialBase + reflex + keel - cupZ + edgeWave + surfaceOffset;
+    const yLocal = pyLocal - 0.08;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT - 0.1;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'sakura') {
+    const tiers = petalCount >= 12 ? 3 : 2;
+    const perTier = 5;
+    const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
+    const tierFrac = tiers > 1 ? tierIdx / (tiers - 1) : 0;
+    const idxInTier = petalIndex % perTier;
+    const angle =
+      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.5;
+
+    const budTilt = 0.25 + tierFrac * 0.22;
+    const openTilt = 0.88 + tierFrac * 0.52;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth = THREE.MathUtils.lerp(0.42, 0.54, tierFrac);
+    const petalLength = THREE.MathUtils.lerp(0.84, 1.02, tierFrac);
+    // Broad dainty cherry blossom fan silhouette with iconic V-notch heart tip
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v * 0.92) * Math.PI * 0.92), 0.6) * (0.28 + 0.82 * Math.pow(v, 0.48));
+    const notch = 0.16 * Math.exp(-Math.pow(u * 3.8, 2)) * Math.pow(v, 3.2);
+
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * (v - notch);
+
+    const cupZ = 0.16 * u * u * (0.35 + 0.65 * v);
+    const softBow = Math.sin(v * Math.PI) * 0.12 * bloom;
+    const flutter = 0.025 * Math.sin(u * 3.2 + petalIndex * 1.9) * Math.pow(v, 1.8) * bloom;
+    const radialBase = 0.045 + tierFrac * 0.09;
+
+    const zLocal = radialBase + softBow - cupZ + flutter + surfaceOffset;
+    const yLocal = pyLocal - tierFrac * 0.06;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT - 0.06;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  // Classic velvet rose
   const angle = petalIndex * GOLDEN_ANGLE + seed * 1.3;
 
   // Inner petals hug tightly even when bloomed; outer petals open wide into a lush ruffled cup
@@ -152,7 +332,13 @@ export interface BuiltRose {
   stemMat: THREE.ShaderMaterial;
   setTextEnabled: (enabled: boolean) => void;
   updatePalette: (palette: BouquetPalette) => void;
-  updateState: (timeline: number, elapsed: number) => void;
+  updateState: (
+    timeline: number,
+    elapsed: number,
+    windX?: number,
+    windZ?: number,
+    windStrength?: number,
+  ) => void;
   dispose: () => void;
 }
 
@@ -164,6 +350,8 @@ const OCCLUDER_VERT = /* glsl */ `
   uniform float uBloom;
   uniform float uTime;
   uniform float uSeed;
+  uniform float uFlowerAnim;
+  uniform vec3 uWindVec; // x = lateral lag, y = depth lag, z = gust strength [0..1]
   varying float vPetalT;
   varying float vV;
   varying vec2 vUv;
@@ -171,13 +359,51 @@ const OCCLUDER_VERT = /* glsl */ `
 
   void main() {
     float delay = (1.0 - aPetalT) * 0.18;
-    float localBloom = clamp((uBloom - delay) / 0.82, 0.0, 1.0);
+    float waveSpeed = 1.48;
+    float flutterScale = 1.0;
+    if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
+      delay = aPetalT * 0.2;
+      waveSpeed = 0.96;
+      flutterScale = 0.85;
+    } else if (uFlowerAnim > 1.5 && uFlowerAnim < 2.5) {
+      delay = (1.0 - aPetalT) * 0.08;
+      waveSpeed = 1.15;
+      flutterScale = 0.92;
+    } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
+      delay = (1.0 - aPetalT) * 0.12;
+      waveSpeed = 1.65;
+      flutterScale = 1.24;
+    } else if (uFlowerAnim > 3.5) {
+      delay = aPetalT * 0.14;
+      waveSpeed = 2.05;
+      flutterScale = 1.38;
+    }
+
+    float localBloom = clamp((uBloom - delay) / max(0.72, 1.0 - delay), 0.0, 1.0);
     localBloom = localBloom * localBloom * (3.0 - 2.0 * localBloom);
 
     vec3 pos = mix(position, aPosOpen, localBloom);
-    float breeze = sin(uTime * 1.15 + uSeed * 2.0 + aPetalT * 3.0) * 0.012 * aV;
-    pos.x += breeze;
-    pos.z += cos(uTime * 0.9 + uSeed) * 0.008 * aV;
+    float tipFlex = aV * aV;
+
+    // Distinct organic petal motion per flower species
+    if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
+      float breath = sin(uTime * 0.95 - aPetalT * 2.6 + uSeed) * 0.036 * tipFlex;
+      pos.y += breath;
+    } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
+      float spring = sin(uTime * 1.9 + aPetalT * 3.8 + uSeed * 1.4) * 0.032 * tipFlex;
+      pos.xz *= 1.0 + spring * 0.85;
+    } else if (uFlowerAnim > 3.5) {
+      float flutter = sin(uTime * 3.1 + pos.x * 3.0 + aPetalT * 6.0 + uSeed) * 0.022 * tipFlex;
+      pos.y += flutter;
+    }
+
+    float gustWave = sin(uTime * waveSpeed + uSeed * 2.1 + aPetalT * 4.2 + pos.x * 1.5);
+    float crossWave = cos(uTime * (waveSpeed * 0.74) + uSeed * 1.3 + pos.y * 1.7 - pos.z * 1.4);
+    float windAmp = (0.018 + 0.058 * uWindVec.z) * flutterScale;
+    pos.x += (gustWave * windAmp + uWindVec.x * 0.13 * flutterScale) * tipFlex;
+    pos.z += (crossWave * windAmp * 0.78 + uWindVec.y * 0.11 * flutterScale) * tipFlex;
+    pos.y += (sin(uTime * 1.85 + aPetalT * 5.0 + uSeed) * 0.01 * (0.4 + uWindVec.z) * flutterScale
+      - 0.022 * (abs(uWindVec.x) + abs(uWindVec.y))) * tipFlex;
 
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     vPetalT = aPetalT;
@@ -243,6 +469,8 @@ const STIPPLE_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float uRoseSeed;
+  uniform float uFlowerAnim;
+  uniform vec3 uWindVec; // x = lateral lag, y = depth lag, z = gust strength [0..1]
   uniform vec3 uVelvetColor;
   uniform vec3 uInnerColor;
   uniform vec3 uMidColor;
@@ -255,15 +483,52 @@ const STIPPLE_VERT = /* glsl */ `
   varying float vViewDist;
 
   void main() {
-    // Organic unfurling wave from outer skirt inward (heart unfolds last)
     float delay = (1.0 - aPetalT) * 0.18;
-    float localBloom = clamp((uBloom - delay) / 0.82, 0.0, 1.0);
+    float waveSpeed = 1.48;
+    float flutterScale = 1.0;
+    if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
+      delay = aPetalT * 0.2;
+      waveSpeed = 0.96;
+      flutterScale = 0.85;
+    } else if (uFlowerAnim > 1.5 && uFlowerAnim < 2.5) {
+      delay = (1.0 - aPetalT) * 0.08;
+      waveSpeed = 1.15;
+      flutterScale = 0.92;
+    } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
+      delay = (1.0 - aPetalT) * 0.12;
+      waveSpeed = 1.65;
+      flutterScale = 1.24;
+    } else if (uFlowerAnim > 3.5) {
+      delay = aPetalT * 0.14;
+      waveSpeed = 2.05;
+      flutterScale = 1.38;
+    }
+
+    float localBloom = clamp((uBloom - delay) / max(0.72, 1.0 - delay), 0.0, 1.0);
     localBloom = localBloom * localBloom * (3.0 - 2.0 * localBloom);
 
     vec3 pos = mix(position, aPosOpen, localBloom);
-    float breeze = sin(uTime * 1.15 + uRoseSeed * 2.0 + aPetalT * 3.0) * 0.012 * aV;
-    pos.x += breeze;
-    pos.z += cos(uTime * 0.9 + uRoseSeed) * 0.008 * aV;
+    float tipFlex = aV * aV;
+
+    // Distinct organic petal motion per flower species (matches OCCLUDER_VERT identically)
+    if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
+      float breath = sin(uTime * 0.95 - aPetalT * 2.6 + uRoseSeed) * 0.036 * tipFlex;
+      pos.y += breath;
+    } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
+      float spring = sin(uTime * 1.9 + aPetalT * 3.8 + uRoseSeed * 1.4) * 0.032 * tipFlex;
+      pos.xz *= 1.0 + spring * 0.85;
+    } else if (uFlowerAnim > 3.5) {
+      float flutter = sin(uTime * 3.1 + pos.x * 3.0 + aPetalT * 6.0 + uRoseSeed) * 0.022 * tipFlex;
+      pos.y += flutter;
+    }
+
+    float gustWave = sin(uTime * waveSpeed + uRoseSeed * 2.1 + aPetalT * 4.2 + pos.x * 1.5);
+    float crossWave = cos(uTime * (waveSpeed * 0.74) + uRoseSeed * 1.3 + pos.y * 1.7 - pos.z * 1.4);
+    float windAmp = (0.018 + 0.058 * uWindVec.z) * flutterScale;
+    pos.x += (gustWave * windAmp + uWindVec.x * 0.13 * flutterScale) * tipFlex;
+    pos.z += (crossWave * windAmp * 0.78 + uWindVec.y * 0.11 * flutterScale) * tipFlex;
+    pos.y += (sin(uTime * 1.85 + aPetalT * 5.0 + uRoseSeed) * 0.01 * (0.4 + uWindVec.z) * flutterScale
+      - 0.022 * (abs(uWindVec.x) + abs(uWindVec.y))) * tipFlex;
 
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     float twinkle = 0.78 + 0.22 * sin(uTime * 3.6 + aSeed * 37.0);
@@ -328,6 +593,7 @@ const STEM_VERT = /* glsl */ `
   uniform float uAppear;
   uniform float uTime;
   uniform float uPixelRatio;
+  uniform vec3 uWindVec;
 
   varying vec3 vColor;
   varying float vAlpha;
@@ -335,7 +601,10 @@ const STEM_VERT = /* glsl */ `
   void main() {
     float vis = smoothstep(aGrowth - 0.08, aGrowth + 0.04, uAppear);
     vec3 pos = position;
-    pos.x += sin(uTime * 1.1 + pos.y * 0.8 + aSeed) * 0.015 * aGrowth;
+    float heightFlex = smoothstep(-2.0, 2.2, pos.y);
+    float swayWave = sin(uTime * 1.2 + pos.y * 0.9 + aSeed * 1.8) * (0.016 + 0.032 * uWindVec.z);
+    pos.x += (swayWave + uWindVec.x * 0.085) * heightFlex;
+    pos.z += (cos(uTime * 0.95 + pos.x * 0.7 + aSeed) * (0.01 + 0.022 * uWindVec.z) + uWindVec.y * 0.07) * heightFlex;
 
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     float twinkle = 0.85 + 0.15 * sin(uTime * 2.8 + aSeed * 25.0);
@@ -364,17 +633,130 @@ const STEM_FRAG = /* glsl */ `
   }
 `;
 
+const LEAF_VERT = /* glsl */ `
+  attribute vec2 aLeafUv;
+  attribute float aGrowth;
+  attribute float aSeed;
+
+  uniform float uAppear;
+  uniform float uTime;
+  uniform vec3 uWindVec;
+
+  varying vec2 vLeafUv;
+  varying float vVis;
+
+  void main() {
+    float vis = smoothstep(aGrowth - 0.14, aGrowth + 0.08, uAppear);
+    vec3 pos = position;
+    float tipFlex = aLeafUv.y * aLeafUv.y;
+    float heightFlex = smoothstep(-2.0, 2.2, pos.y);
+    float flex = max(heightFlex * 0.45, tipFlex * 0.95);
+    float wave = sin(uTime * 1.38 + aSeed * 3.1 + aLeafUv.y * 3.4) * (0.02 + 0.055 * uWindVec.z);
+    float crossWave = cos(uTime * 1.04 + aSeed * 1.9 + aLeafUv.x * 2.8) * (0.012 + 0.03 * uWindVec.z);
+    pos.x += (wave + uWindVec.x * 0.11) * flex;
+    pos.z += (crossWave + uWindVec.y * 0.09) * flex;
+    pos.y += sin(uTime * 1.7 + aSeed * 4.2 + aLeafUv.y * 2.0) * 0.014 * tipFlex;
+
+    vLeafUv = aLeafUv;
+    vVis = vis;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`;
+
+const LEAF_FRAG = /* glsl */ `
+  uniform vec3 uDarkColor;
+  uniform vec3 uMidColor;
+  uniform vec3 uHighlightColor;
+  uniform float uOpacity;
+
+  varying vec2 vLeafUv;
+  varying float vVis;
+
+  void main() {
+    if (vVis <= 0.02) discard;
+    float u = vLeafUv.x; // [-1..1]
+    float v = vLeafUv.y; // [0..1]
+    float absU = abs(u);
+
+    // Subtle botanical midrib + diagonal chevron veins
+    float midrib = exp(-absU * 18.0) * (1.0 - v * 0.3);
+    float chevron = pow(max(0.0, sin((v - absU * 0.52) * 34.0)), 6.0) * (1.0 - absU * 0.55) * smoothstep(0.05, 0.25, v);
+    float edgeGlow = smoothstep(0.74, 1.0, absU);
+
+    vec3 col = mix(uDarkColor, uMidColor, smoothstep(0.0, 0.9, v) * 0.85 + 0.15);
+    col = mix(col, uHighlightColor * 0.92, clamp(midrib * 0.7 + chevron * 0.38 + edgeGlow * 0.45, 0.0, 1.0));
+    gl_FragColor = vec4(col, vVis * uOpacity);
+  }
+`;
+
+function evaluateLeafBladePoint(
+  out: THREE.Vector3,
+  u: number,
+  v: number,
+  leafLen: number,
+  leafWidth: number,
+  flowerStyle: FlowerStyleId,
+): void {
+  let wShape = 0;
+  let archDrop = 0;
+  let rise = 0;
+  let fwd = 0;
+  let cup = 0;
+
+  if (flowerStyle === 'lotus') {
+    // Broad cupped circular-ovate water lily pad style leaf
+    wShape = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.52) * 1.38;
+    rise = v * leafLen * 0.28;
+    archDrop = Math.pow(v, 1.8) * 0.16 * leafLen;
+    fwd = v * leafLen * 0.92;
+    cup = u * u * 0.12 * leafLen * Math.sin(v * Math.PI);
+  } else if (flowerStyle === 'tulip') {
+    // Long sleek upward-sweeping sword leaf cupping along the stem
+    wShape = Math.pow(Math.sin(Math.min(1, v * 0.96) * Math.PI), 0.65) * (0.95 - v * 0.22);
+    rise = v * leafLen * 0.95;
+    archDrop = Math.pow(v, 2.3) * 0.34 * leafLen;
+    fwd = v * leafLen * 0.42 + Math.pow(v, 2.0) * 0.28 * leafLen;
+    cup = u * u * 0.14 * leafLen * (1.0 - v * 0.4);
+  } else if (flowerStyle === 'lily') {
+    // Slender glossy arching lanceolate lily blade
+    wShape = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.78) * 0.78;
+    rise = v * leafLen * 0.56;
+    archDrop = Math.pow(v, 1.9) * 0.52 * leafLen;
+    fwd = v * leafLen * 0.94;
+    cup = Math.abs(u) * 0.05 * leafLen;
+  } else if (flowerStyle === 'sakura') {
+    // Finely-toothed broad delicate oval cherry blossom leaf
+    const serration = 1.0 + 0.09 * Math.sin(v * Math.PI * 14.0);
+    wShape = Math.sin(v * Math.PI) * 1.08 * serration;
+    rise = v * leafLen * 0.42;
+    archDrop = Math.pow(v, 2.0) * 0.26 * leafLen;
+    fwd = v * leafLen * 0.88;
+    cup = Math.abs(u) * 0.065 * leafLen;
+  } else {
+    // Classic serrated rose leaflet with crisp pointed tip and subtle fold
+    const serration = 1.0 + 0.12 * Math.sin(v * Math.PI * 12.0);
+    wShape = Math.sin(Math.min(1, v * 0.98) * Math.PI) * serration * (1.0 - v * 0.12);
+    rise = v * leafLen * 0.48;
+    archDrop = Math.pow(v, 2.05) * 0.32 * leafLen;
+    fwd = v * leafLen * 0.9;
+    cup = Math.abs(u) * 0.068 * leafLen;
+  }
+
+  out.set(u * leafWidth * wShape, rise - archDrop + cup, fwd);
+}
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
-/** Build a single composite 3D stippled particle rose + curved stem + leaves */
+/** Build a single composite 3D stippled particle flower (Rose, Lotus, Tulip, Lily, or Sakura) + stem + leaves */
 export function buildRose(
   placement: RosePlacement,
   palette: BouquetPalette,
   pixelRatio: number,
   petalTextTexture: THREE.Texture,
+  flowerStyle: FlowerStyleId = 'rose',
 ): BuiltRose {
   const group = new THREE.Group();
   const headGroup = new THREE.Group();
@@ -387,7 +769,25 @@ export function buildRose(
   _cOuter.set(colors.outer);
   _cRim.set(colors.rim);
 
-  const petalCount = placement.petalCount;
+  const animCode = flowerAnimCode(flowerStyle);
+  const petalCount =
+    flowerStyle === 'lotus'
+      ? placement.isHero
+        ? 24
+        : 18
+      : flowerStyle === 'tulip'
+        ? placement.isHero
+          ? 10
+          : 8
+        : flowerStyle === 'lily'
+          ? placement.isHero
+            ? 10
+            : 6
+          : flowerStyle === 'sakura'
+            ? placement.isHero
+              ? 15
+              : 10
+            : placement.petalCount;
   const maxOpen = placement.maxOpenness;
   const seed = placement.seed;
 
@@ -416,8 +816,8 @@ export function buildRose(
         const uNorm = iu / uSegs;
         const u = uNorm * 2 - 1;
         // Center the occluder right between front/back stipple layers so both faces sparkle cleanly
-        evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, 0.0);
-        evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, 0.0);
+        evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, flowerStyle, 0.0);
+        evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, flowerStyle, 0.0);
 
         occClosed.push(_pClosed.x, _pClosed.y, _pClosed.z);
         occOpen.push(_pOpen.x, _pOpen.y, _pOpen.z);
@@ -454,6 +854,8 @@ export function buildRose(
       uBloom: { value: 0 },
       uTime: { value: 0 },
       uSeed: { value: seed },
+      uFlowerAnim: { value: animCode },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
       uVelvetColor: { value: _cVelvet.clone() },
       uInnerColor: { value: _cInner.clone() },
       uMidColor: { value: _cMid.clone() },
@@ -497,8 +899,10 @@ export function buildRose(
   const rimSeed: number[] = [];
   const rimColorMix: number[] = [];
 
-  const bodyDotsPerPetal = placement.isHero ? 260 : 120;
-  const rimDotsPerPetal = placement.isHero ? 88 : 44;
+  const densityBoost =
+    flowerStyle === 'tulip' ? 1.55 : flowerStyle === 'lily' ? 1.45 : flowerStyle === 'sakura' ? 1.25 : 1.0;
+  const bodyDotsPerPetal = Math.round((placement.isHero ? 260 : 120) * densityBoost);
+  const rimDotsPerPetal = Math.round((placement.isHero ? 88 : 44) * Math.min(1.25, densityBoost));
   let counter = seed * 997;
 
   for (let p = 0; p < petalCount; p++) {
@@ -521,8 +925,8 @@ export function buildRose(
       // Alternate stipples cleanly onto both the inner cup (-0.016) and outer convex (+0.016) faces
       // so roses look lush, textured, and luminous from front, side, AND behind!
       const sideOffset = d % 2 === 0 ? -0.016 : 0.016;
-      evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, sideOffset);
-      evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, sideOffset);
+      evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, flowerStyle, sideOffset);
+      evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, flowerStyle, sideOffset);
 
       bodyClosed.push(_pClosed.x, _pClosed.y, _pClosed.z);
       bodyOpen.push(_pOpen.x, _pOpen.y, _pOpen.z);
@@ -554,8 +958,8 @@ export function buildRose(
       }
 
       const rimOffset = d % 2 === 0 ? 0.014 : -0.014;
-      evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, rimOffset);
-      evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, rimOffset);
+      evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, flowerStyle, rimOffset);
+      evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, flowerStyle, rimOffset);
 
       // Push into body pass too so rim is crisp under normal depth test
       bodyClosed.push(_pClosed.x, _pClosed.y, _pClosed.z);
@@ -599,6 +1003,8 @@ export function buildRose(
       uTime: { value: 0 },
       uPixelRatio: { value: pixelRatio },
       uRoseSeed: { value: seed },
+      uFlowerAnim: { value: animCode },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
       uVelvetColor: { value: _cVelvet.clone() },
       uInnerColor: { value: _cInner.clone() },
       uMidColor: { value: _cMid.clone() },
@@ -635,6 +1041,8 @@ export function buildRose(
       uTime: { value: 0 },
       uPixelRatio: { value: pixelRatio },
       uRoseSeed: { value: seed },
+      uFlowerAnim: { value: animCode },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
       uVelvetColor: { value: _cVelvet.clone() },
       uInnerColor: { value: _cInner.clone() },
       uMidColor: { value: _cMid.clone() },
@@ -653,10 +1061,110 @@ export function buildRose(
   rimPoints.renderOrder = 3;
   headGroup.add(rimPoints);
 
-  // Position & orient rose head inside group
+  // Position & orient flower head inside group
   headGroup.position.set(...placement.position);
   headGroup.rotation.set(...placement.rotation);
   headGroup.scale.setScalar(placement.scale);
+
+  // Delicate luminous golden stamen crown for Lotus, Lily, and Sakura blossoms
+  let stamenGeo: THREE.BufferGeometry | null = null;
+  let stamenMat: THREE.ShaderMaterial | null = null;
+  if (flowerStyle === 'lotus' || flowerStyle === 'lily' || flowerStyle === 'sakura') {
+    const stPos: number[] = [];
+    const stGrowth: number[] = [];
+    const stSize: number[] = [];
+    const stSeed: number[] = [];
+    const stShade: number[] = [];
+    const stCol: number[] = [];
+    const goldMid = new THREE.Color(palette.ribbon.gold);
+    const goldHi = new THREE.Color(palette.ribbon.highlight);
+
+    if (flowerStyle === 'lotus') {
+      const count = placement.isHero ? 140 : 88;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + hash1(seed + i) * 0.3;
+        const r = 0.08 + hash1(seed + i * 3.1) * 0.19;
+        const h = 0.16 + Math.cos(r * 5.0) * 0.08 + hash1(seed + i * 7.2) * 0.14;
+        stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
+        stGrowth.push(0.25 + hash1(i * 1.9) * 0.35);
+        stSize.push(0.055 + hash1(i * 4.3) * 0.042);
+        stSeed.push(hash1(i * 9.1));
+        const sh = 0.72 + hash1(i * 2.7) * 0.28;
+        stShade.push(sh);
+        _tmpCol.copy(goldMid).lerp(goldHi, sh * 0.8);
+        stCol.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+      }
+    } else if (flowerStyle === 'lily') {
+      const stalks = placement.isHero ? 7 : 6;
+      for (let s = 0; s < stalks; s++) {
+        const a = (s / stalks) * Math.PI * 2 + seed * 0.5;
+        const segs = 14;
+        for (let k = 0; k < segs; k++) {
+          const t = k / (segs - 1);
+          const r = 0.04 + Math.pow(t, 1.35) * 0.36;
+          const h = 0.06 + t * 0.86 - Math.pow(t, 3.0) * 0.18;
+          const isAnther = k >= segs - 2;
+          stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
+          stGrowth.push(t * 0.55);
+          stSize.push(isAnther ? 0.115 : 0.042);
+          stSeed.push(hash1(s * 17 + k));
+          const sh = isAnther ? 1.0 : 0.45 + t * 0.4;
+          stShade.push(sh);
+          _tmpCol.copy(goldMid).lerp(goldHi, isAnther ? 0.95 : t * 0.55);
+          stCol.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+        }
+      }
+    } else {
+      // Sakura dainty glowing center filaments
+      const filaments = placement.isHero ? 26 : 18;
+      for (let f = 0; f < filaments; f++) {
+        const a = (f / filaments) * Math.PI * 2 + hash1(seed + f) * 0.25;
+        const tilt = 0.32 + hash1(f * 3.7) * 0.42;
+        for (let k = 0; k < 5; k++) {
+          const t = k / 4;
+          const r = 0.03 + t * Math.sin(tilt) * 0.34;
+          const h = 0.05 + t * Math.cos(tilt) * 0.34;
+          const isTip = k === 4;
+          stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
+          stGrowth.push(0.18 + t * 0.35);
+          stSize.push(isTip ? 0.088 : 0.034);
+          stSeed.push(hash1(f * 13 + k));
+          const sh = isTip ? 1.0 : 0.55;
+          stShade.push(sh);
+          _tmpCol.copy(goldMid).lerp(goldHi, isTip ? 0.92 : 0.38);
+          stCol.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+        }
+      }
+    }
+
+    stamenGeo = new THREE.BufferGeometry();
+    stamenGeo.setAttribute('position', new THREE.Float32BufferAttribute(stPos, 3));
+    stamenGeo.setAttribute('aGrowth', new THREE.Float32BufferAttribute(stGrowth, 1));
+    stamenGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(stSize, 1));
+    stamenGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(stSeed, 1));
+    stamenGeo.setAttribute('aShade', new THREE.Float32BufferAttribute(stShade, 1));
+    stamenGeo.setAttribute('aBaseColor', new THREE.Float32BufferAttribute(stCol, 3));
+
+    stamenMat = new THREE.ShaderMaterial({
+      vertexShader: STEM_VERT,
+      fragmentShader: STEM_FRAG,
+      uniforms: {
+        uAppear: { value: placement.isHero ? 1 : 0 },
+        uTime: { value: 0 },
+        uPixelRatio: { value: pixelRatio },
+        uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+        uOpacity: { value: 1 },
+      },
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const stamenPts = new THREE.Points(stamenGeo, stamenMat);
+    stamenPts.renderOrder = 4;
+    headGroup.add(stamenPts);
+  }
 
   // ------------------------------------------------------------------
   // 3. Green Stippled Stem + Sepals + Serrated Leaves
@@ -761,52 +1269,219 @@ export function buildRose(
     }
   }
 
-  // Lush serrated rose leaves radiating from the stems
+  // Lush species-matched 3D botanical leaves + sparkling veins/edges radiating from stems & bouquet collar
+  const leafPos: number[] = [];
+  const leafUv: number[] = [];
+  const leafGrowth: number[] = [];
+  const leafSeedArr: number[] = [];
+  const leafIndices: number[] = [];
+  let leafVertCursor = 0;
+
+  const _leafPt = new THREE.Vector3();
+  const appendLeaf = (
+    origin: THREE.Vector3,
+    yaw: number,
+    pitch: number,
+    roll: number,
+    leafLen: number,
+    leafWidth: number,
+    growth: number,
+    leafSeed: number,
+    dotDensityScale = 1.0,
+  ) => {
+    const eulerLeaf = new THREE.Euler(pitch, yaw, roll, 'YXZ');
+    const uSeg = 6;
+    const vSeg = 8;
+
+    // 1. Solid velvet 3D botanical leaf mesh
+    for (let iv = 0; iv <= vSeg; iv++) {
+      const v = iv / vSeg;
+      for (let iu = 0; iu <= uSeg; iu++) {
+        const u = (iu / uSeg) * 2 - 1;
+        evaluateLeafBladePoint(_leafPt, u, v, leafLen, leafWidth, flowerStyle);
+        _leafPt.applyEuler(eulerLeaf).add(origin);
+        leafPos.push(_leafPt.x, _leafPt.y, _leafPt.z);
+        leafUv.push(u, v);
+        leafGrowth.push(growth + v * 0.14);
+        leafSeedArr.push(leafSeed);
+      }
+    }
+    const row = uSeg + 1;
+    for (let iv = 0; iv < vSeg; iv++) {
+      for (let iu = 0; iu < uSeg; iu++) {
+        const a = leafVertCursor + iv * row + iu;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        leafIndices.push(a, b, d, a, d, c);
+      }
+    }
+    leafVertCursor += (vSeg + 1) * row;
+
+    // 2. Sparkling emerald edge beading, midrib & chevron vein stipples
+    const leafDots = Math.round((placement.isHero ? 150 : 96) * dotDensityScale);
+    for (let d = 0; d < leafDots; d++) {
+      counter += 1;
+      const isEdgeSample = d % 3 === 0;
+      const isMidribSample = d % 5 === 0;
+      const v = Math.pow(hash1(counter), 0.78);
+      let u = hash1(counter + 12.6) * 2 - 1;
+      if (isMidribSample) {
+        u *= 0.08;
+      } else if (isEdgeSample) {
+        u = (hash1(counter + 4.1) < 0.5 ? -1 : 1) * (0.86 + hash1(counter + 8.3) * 0.14);
+      }
+      evaluateLeafBladePoint(_leafPt, u, v, leafLen, leafWidth, flowerStyle);
+      _leafPt.applyEuler(eulerLeaf).add(origin);
+
+      const isEdge = smoothstep(0.76, 1.0, Math.abs(u));
+      const isVein = Math.exp(-Math.abs(u) * 16.0);
+      const chevron =
+        Math.pow(Math.max(0, Math.sin((v - Math.abs(u) * 0.52) * 34.0)), 5.0) * 0.5;
+      const hi = Math.max(isEdge * 0.9, isVein * 0.78, chevron);
+
+      stemPos.push(_leafPt.x, _leafPt.y, _leafPt.z);
+      stemGrowth.push(placement.isHero ? 0.0 : growth + v * 0.18);
+      stemSize.push(0.042 + hi * 0.032 + hash1(counter + 21) * 0.02);
+      stemSeed.push(hash1(counter + 31));
+      stemShade.push(0.42 + 0.58 * hi);
+      _tmpCol.copy(stemDark).lerp(stemMid, 0.52 + v * 0.42).lerp(stemHi, hi * 0.92);
+      stemColor.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+    }
+  };
+
   if (placement.hasLeaves) {
-    const leafPairs = placement.isHero ? 2 : 1;
-    for (let lp = 0; lp < leafPairs; lp++) {
-      const stemT = lp === 0 ? 0.28 : 0.48;
-      const basePt = curve.getPoint(stemT);
-      const sides = lp === 0 ? [-1, 1] : [placement.position[0] >= 0 ? 1 : -1];
+    const outAngleBase = Math.atan2(placement.position[0], placement.position[2] + 0.45);
+    const stemNodes = placement.isHero ? [0.24, 0.44] : [0.26, 0.46];
+    const baseLen =
+      flowerStyle === 'tulip'
+        ? placement.isHero
+          ? 1.75
+          : 1.48
+        : flowerStyle === 'lily'
+          ? placement.isHero
+            ? 1.5
+            : 1.25
+          : flowerStyle === 'lotus'
+            ? placement.isHero
+              ? 1.22
+              : 1.05
+            : placement.isHero
+              ? 1.12
+              : 0.92;
+    const baseWidth =
+      flowerStyle === 'lotus'
+        ? baseLen * 0.44
+        : flowerStyle === 'tulip'
+          ? baseLen * 0.22
+          : flowerStyle === 'lily'
+            ? baseLen * 0.18
+            : baseLen * 0.34;
+
+    for (let ni = 0; ni < stemNodes.length; ni++) {
+      const basePt = curve.getPoint(stemNodes[ni]);
+      const growthBase = placement.isHero ? 0.0 : 0.68 + ni * 0.1;
+      const sides = ni === 0 ? [-1, 1] : [placement.position[0] >= 0 ? 1 : -1];
+
       for (const side of sides) {
-        const leafYaw = side * (0.75 + hash1(seed + lp * 7) * 0.55) + (placement.position[0] * 0.22);
-        const leafLen = (placement.isHero ? 0.92 : 0.76) * (0.85 + hash1(seed + side) * 0.25);
-        const leafDots = placement.isHero ? 165 : 120;
+        const yaw =
+          outAngleBase +
+          side * (0.68 + hash1(seed + ni * 7 + side) * 0.42);
+        const pitch =
+          flowerStyle === 'tulip'
+            ? -0.25 + ni * 0.12
+            : flowerStyle === 'lotus'
+              ? 0.22 + ni * 0.14
+              : 0.08 + ni * 0.15;
+        const roll = side * 0.14;
+        const lLen = baseLen * (ni === 0 ? 1.0 : 0.88) * (0.88 + hash1(seed + side * 3) * 0.24);
+        const lWid = baseWidth * (ni === 0 ? 1.0 : 0.92);
 
-        for (let d = 0; d < leafDots; d++) {
-          counter += 1;
-          const v = Math.pow(hash1(counter), 0.78);
-          const u = (hash1(counter + 12.6) * 2 - 1);
-          // Serrated rose leaf outline
-          const serration = 1.0 + 0.12 * Math.sin(v * Math.PI * 12.0);
-          const w = Math.sin(v * Math.PI) * 0.29 * serration * (1.0 - v * 0.15);
-          const lx = u * w;
-          const ly = v * leafLen * 0.48 - v * v * 0.22;
-          const lz = v * leafLen * 0.88;
-          // Fold slightly along midrib
-          const foldY = Math.abs(u) * 0.055;
+        // Main leaflet
+        appendLeaf(basePt, yaw, pitch, roll, lLen, lWid, growthBase, seed + ni * 3.1 + side, 1.0);
 
-          const cosY = Math.cos(leafYaw);
-          const sinY = Math.sin(leafYaw);
-          const wx = basePt.x + (lx * cosY + lz * sinY) * side * (Math.abs(side));
-          const wy = basePt.y + ly + foldY;
-          const wz = basePt.z + (-lx * sinY + lz * cosY) * 0.65 - 0.1;
-
-          // Brighter veins & rim edges
-          const isEdge = smoothstep(0.76, 1.0, Math.abs(u));
-          const isVein = Math.exp(-Math.abs(u) * 16.0);
-          const hi = Math.max(isEdge * 0.85, isVein * 0.65);
-
-          stemPos.push(wx, wy, wz);
-          stemGrowth.push(placement.isHero ? 0.0 : 0.72 + v * 0.22);
-          stemSize.push(0.044 + hi * 0.032 + hash1(counter + 21) * 0.024);
-          stemSeed.push(hash1(counter + 31));
-          stemShade.push(0.38 + 0.62 * hi);
-          _tmpCol.copy(stemDark).lerp(stemMid, 0.55 + v * 0.4).lerp(stemHi, hi * 0.9);
-          stemColor.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+        // Rose & Sakura get classic flanking compound side leaflets!
+        if ((flowerStyle === 'rose' || flowerStyle === 'sakura') && ni === 0) {
+          const petiolePt = new THREE.Vector3(0, lLen * 0.14, lLen * 0.28)
+            .applyEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'))
+            .add(basePt);
+          appendLeaf(
+            petiolePt,
+            yaw - 0.72,
+            pitch + 0.1,
+            -0.15,
+            lLen * 0.64,
+            lWid * 0.72,
+            growthBase + 0.06,
+            seed + 11.4 + side,
+            0.65,
+          );
+          appendLeaf(
+            petiolePt,
+            yaw + 0.72,
+            pitch + 0.1,
+            0.15,
+            lLen * 0.64,
+            lWid * 0.72,
+            growthBase + 0.06,
+            seed + 17.8 + side,
+            0.65,
+          );
         }
       }
     }
+
+    // Lush outward-framing lower collar leaves just above the golden bow on outer blossoms
+    const radialDist = Math.hypot(placement.position[0], placement.position[2] + 0.45);
+    if (radialDist > 1.1) {
+      const collarPt = curve.getPoint(0.62);
+      const collarLen = baseLen * (flowerStyle === 'lotus' ? 1.25 : 1.08);
+      const collarWid = baseWidth * (flowerStyle === 'lotus' ? 1.15 : 1.0);
+      appendLeaf(
+        collarPt,
+        outAngleBase + (hash1(seed * 5.2) - 0.5) * 0.35,
+        flowerStyle === 'tulip' ? -0.18 : 0.28,
+        0,
+        collarLen,
+        collarWid,
+        placement.isHero ? 0.0 : 0.78,
+        seed + 29.3,
+        0.9,
+      );
+    }
+  }
+
+  let leafGeo: THREE.BufferGeometry | null = null;
+  let leafMat: THREE.ShaderMaterial | null = null;
+  if (leafPos.length > 0) {
+    leafGeo = new THREE.BufferGeometry();
+    leafGeo.setAttribute('position', new THREE.Float32BufferAttribute(leafPos, 3));
+    leafGeo.setAttribute('aLeafUv', new THREE.Float32BufferAttribute(leafUv, 2));
+    leafGeo.setAttribute('aGrowth', new THREE.Float32BufferAttribute(leafGrowth, 1));
+    leafGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(leafSeedArr, 1));
+    leafGeo.setIndex(leafIndices);
+
+    leafMat = new THREE.ShaderMaterial({
+      vertexShader: LEAF_VERT,
+      fragmentShader: LEAF_FRAG,
+      uniforms: {
+        uAppear: { value: placement.isHero ? 1 : 0 },
+        uTime: { value: 0 },
+        uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+        uDarkColor: { value: stemDark.clone() },
+        uMidColor: { value: stemMid.clone() },
+        uHighlightColor: { value: stemHi.clone() },
+        uOpacity: { value: 0.9 },
+      },
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: true,
+      depthTest: true,
+    });
+
+    const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+    leafMesh.renderOrder = 1;
+    group.add(leafMesh);
   }
 
   const stemGeo = new THREE.BufferGeometry();
@@ -824,6 +1499,7 @@ export function buildRose(
       uAppear: { value: placement.isHero ? 1 : 0 },
       uTime: { value: 0 },
       uPixelRatio: { value: pixelRatio },
+      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
       uOpacity: { value: 1 },
     },
     transparent: true,
@@ -871,9 +1547,34 @@ export function buildRose(
       colAttr.setXYZ(i, _tmpCol.r, _tmpCol.g, _tmpCol.b);
     }
     colAttr.needsUpdate = true;
+
+    if (leafMat) {
+      leafMat.uniforms.uDarkColor.value.set(nextPalette.stem.dark);
+      leafMat.uniforms.uMidColor.value.set(nextPalette.stem.mid);
+      leafMat.uniforms.uHighlightColor.value.set(nextPalette.stem.highlight);
+    }
+
+    if (stamenGeo) {
+      const gm = new THREE.Color(nextPalette.ribbon.gold);
+      const gh = new THREE.Color(nextPalette.ribbon.highlight);
+      const stColAttr = stamenGeo.getAttribute('aBaseColor') as THREE.BufferAttribute;
+      const stShadeAttr = stamenGeo.getAttribute('aShade') as THREE.BufferAttribute;
+      for (let i = 0; i < stColAttr.count; i++) {
+        const sh = stShadeAttr.getX(i);
+        _tmpCol.copy(gm).lerp(gh, Math.min(1, sh));
+        stColAttr.setXYZ(i, _tmpCol.r, _tmpCol.g, _tmpCol.b);
+      }
+      stColAttr.needsUpdate = true;
+    }
   };
 
-  const updateState = (timeline: number, elapsed: number) => {
+  const updateState = (
+    timeline: number,
+    elapsed: number,
+    windX = 0,
+    windZ = 0,
+    windStrength = 0,
+  ) => {
     const appear = placement.isHero
       ? 1.0
       : smoothstep(placement.appearStart, placement.appearEnd, timeline);
@@ -886,29 +1587,54 @@ export function buildRose(
       : placement.scale * THREE.MathUtils.lerp(0.22, 1.0, appear);
     headGroup.scale.setScalar(headScale);
 
-    // Subtle organic breathing sway on each bloom
-    const sway = Math.sin(elapsed * 0.85 + seed * 1.7) * 0.028;
+    // Subtle organic breathing sway + gentle wind nod/twist inertia tuned per flower species
+    const swayFreq =
+      flowerStyle === 'sakura' ? 1.25 : flowerStyle === 'lily' ? 1.05 : flowerStyle === 'lotus' ? 0.65 : 0.85;
+    const swayScale =
+      flowerStyle === 'tulip' ? 1.25 : flowerStyle === 'sakura' ? 1.15 : flowerStyle === 'lotus' ? 0.78 : 1.0;
+    const sway = Math.sin(elapsed * swayFreq + seed * 1.7) * (0.028 + 0.032 * windStrength) * swayScale;
+    const windPitch = windZ * 0.095 * swayScale;
+    const windRoll = -windX * 0.11 * swayScale;
+    const windYaw = Math.sin(elapsed * 0.65 + seed) * 0.02 + windX * 0.065;
     headGroup.rotation.set(
-      placement.rotation[0] + sway * 0.5,
-      placement.rotation[1] + Math.cos(elapsed * 0.65 + seed) * 0.025,
-      placement.rotation[2] + sway,
+      placement.rotation[0] + sway * 0.5 + windPitch,
+      placement.rotation[1] + windYaw,
+      placement.rotation[2] + sway + windRoll,
     );
 
     occluderMat.uniforms.uBloom.value = bloom;
     occluderMat.uniforms.uTime.value = elapsed;
     occluderMat.uniforms.uOpacity.value = appear;
+    occluderMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
 
     stippleMat.uniforms.uBloom.value = bloom;
     stippleMat.uniforms.uTime.value = elapsed;
     stippleMat.uniforms.uOpacity.value = appear;
+    stippleMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
 
     rimGlowMat.uniforms.uBloom.value = bloom;
     rimGlowMat.uniforms.uTime.value = elapsed;
     rimGlowMat.uniforms.uOpacity.value = appear * 0.38;
+    rimGlowMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
 
     stemMat.uniforms.uAppear.value = placement.isHero ? 1.0 : appear;
     stemMat.uniforms.uTime.value = elapsed;
     stemMat.uniforms.uOpacity.value = placement.isHero ? 1.0 : Math.min(1.0, appear * 1.25);
+    stemMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
+
+    if (leafMat) {
+      leafMat.uniforms.uAppear.value = placement.isHero ? 1.0 : appear;
+      leafMat.uniforms.uTime.value = elapsed;
+      leafMat.uniforms.uOpacity.value = placement.isHero ? 0.9 : Math.min(0.9, appear * 1.15);
+      leafMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
+    }
+
+    if (stamenMat) {
+      stamenMat.uniforms.uAppear.value = placement.isHero ? bloom : bloom * appear;
+      stamenMat.uniforms.uTime.value = elapsed;
+      stamenMat.uniforms.uOpacity.value = appear * 0.95;
+      stamenMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
+    }
   };
 
   const dispose = () => {
@@ -920,6 +1646,10 @@ export function buildRose(
     stippleMat.dispose();
     rimGlowMat.dispose();
     stemMat.dispose();
+    leafGeo?.dispose();
+    leafMat?.dispose();
+    stamenGeo?.dispose();
+    stamenMat?.dispose();
   };
 
   return {

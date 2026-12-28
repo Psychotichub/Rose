@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Code2,
   Download,
+  Flower2,
   Heart,
   Music2,
   Pause,
@@ -25,9 +26,13 @@ import {
 } from 'lucide-react';
 import { AmbientAudio, DEFAULT_MUSIC_LABEL, loadMusicBuffer } from './scene/ambientAudio';
 import { BOUQUET_PALETTES } from './scene/palettes';
-import { ANIMATION_STYLES, RoseBouquetEngine } from './scene/RoseBouquetEngine';
+import {
+  ANIMATION_STYLES,
+  FLOWER_STYLES,
+  RoseBouquetEngine,
+} from './scene/RoseBouquetEngine';
 import { SHADER_CODE_LINES } from './scene/shaderCode';
-import { AnimationStyleId, PaletteId } from './scene/types';
+import { AnimationStyleId, FlowerStyleId, PaletteId } from './scene/types';
 import {
   canExportVideo,
   startVideoExport,
@@ -39,6 +44,7 @@ const PALETTE_LIST: PaletteId[] = ['crimson', 'sapphire', 'champagne', 'autumn']
 const SPEED_OPTIONS = [0.5, 1, 1.5] as const;
 const CUSTOM_TEXT_STORAGE_KEY = 'rosea_custom_text_v1';
 const ANIMATION_STYLE_STORAGE_KEY = 'rosea_animation_style_v1';
+const FLOWER_STYLE_STORAGE_KEY = 'rosea_flower_style_v1';
 
 function loadAnimationStyle(): AnimationStyleId {
   try {
@@ -50,6 +56,18 @@ function loadAnimationStyle(): AnimationStyleId {
     // Ignore storage read errors
   }
   return 'cinema';
+}
+
+function loadFlowerStyle(): FlowerStyleId {
+  try {
+    const raw = window.localStorage.getItem(FLOWER_STYLE_STORAGE_KEY);
+    if (raw && FLOWER_STYLES.some((f) => f.id === raw)) {
+      return raw as FlowerStyleId;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'rose';
 }
 
 const DEFAULT_CUSTOM_TEXT = {
@@ -107,7 +125,9 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [textOpen, setTextOpen] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
+  const [flowerOpen, setFlowerOpen] = useState(false);
   const [animationStyle, setAnimationStyle] = useState<AnimationStyleId>(() => loadAnimationStyle());
+  const [flowerStyle, setFlowerStyle] = useState<FlowerStyleId>(() => loadFlowerStyle());
   const [customText, setCustomText] = useState<CustomText>(() => loadCustomText());
   const [trackLabel, setTrackLabel] = useState(DEFAULT_MUSIC_LABEL);
   const [isCustomTrack, setIsCustomTrack] = useState(false);
@@ -140,6 +160,14 @@ export default function App() {
     }
   }, [animationStyle]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FLOWER_STYLE_STORAGE_KEY, flowerStyle);
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+  }, [flowerStyle]);
+
   const activePalette = BOUQUET_PALETTES[paletteId];
   const currentSpeed = SPEED_OPTIONS[speedIndex];
 
@@ -153,10 +181,15 @@ export default function App() {
 
     let engine: RoseBouquetEngine | null = null;
     try {
-      engine = new RoseBouquetEngine(mount, 'crimson', {
-        onProgress: (val) => setProgress(val),
-        onWebglError: () => setWebglError(true),
-      });
+      engine = new RoseBouquetEngine(
+        mount,
+        'crimson',
+        {
+          onProgress: (val) => setProgress(val),
+          onWebglError: () => setWebglError(true),
+        },
+        loadFlowerStyle(),
+      );
       engine.setAnimationStyle(loadAnimationStyle());
       engineRef.current = engine;
     } catch {
@@ -533,7 +566,7 @@ export default function App() {
 
       {/* Collapsible Bottom Control Dock (zero backdrop-filter over WebGL) */}
       <div
-        className="pointer-events-none absolute left-1/2 z-20 flex flex-col items-center"
+        className="pointer-events-none absolute left-1/2 z-20 flex w-[95vw] max-w-[980px] flex-col items-center"
         style={{
           bottom: showCode ? 'calc(min(22vh, 210px) + 12px)' : '16px',
           transform: 'translateX(-50%)',
@@ -542,30 +575,30 @@ export default function App() {
         {/* Stylish personal signature floating delicately above controls */}
         {(customText.signaturePrefix.trim() || customText.signatureName.trim()) && (
           <div
-            className={`pointer-events-none grid transition-all duration-300 ${
+            className={`pointer-events-none grid w-full transition-all duration-300 ${
               dockOpen ? 'grid-rows-[1fr] opacity-100 mb-2.5' : 'grid-rows-[0fr] opacity-0 mb-0'
             }`}
             style={{ transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' }}
           >
             <div className="overflow-hidden">
               <div
-                className="flex items-center justify-center gap-3 whitespace-nowrap max-w-[94vw]"
+                className="flex w-full items-center justify-center gap-2 sm:gap-3 px-1"
                 style={{
                   textShadow: `0 0 18px ${activePalette.accentHex}88, 0 0 6px rgba(255,240,246,0.35)`,
                 }}
               >
                 <span
                   aria-hidden="true"
-                  className="h-px w-8 sm:w-12 shrink-0"
+                  className="h-px w-4 sm:w-12 shrink-0"
                   style={{
                     background:
                       'linear-gradient(to right, rgba(255,242,246,0), rgba(255,226,236,0.55))',
                   }}
                 />
-                <p className="flex items-baseline gap-2 text-[#fff2f6] truncate">
+                <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-center text-[#fff2f6]">
                   {customText.signaturePrefix.trim() && (
                     <span
-                      className="text-base sm:text-[18px] italic font-medium tracking-[0.04em] text-[#ffe9f2]/85"
+                      className="text-[15px] sm:text-[18px] italic font-medium tracking-[0.03em] sm:tracking-[0.04em] text-[#ffe9f2]/85"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
                       {customText.signaturePrefix.trim()}
@@ -577,14 +610,14 @@ export default function App() {
                     </span>
                   )}
                   {customText.signatureName.trim() && (
-                    <span className="text-sm sm:text-[15px] font-medium tracking-[0.14em] text-[#fff6f9]">
+                    <span className="text-[13px] sm:text-[15px] font-medium tracking-[0.06em] sm:tracking-[0.14em] text-[#fff6f9] break-words">
                       {customText.signatureName.trim()}
                     </span>
                   )}
                 </p>
                 <span
                   aria-hidden="true"
-                  className="h-px w-8 sm:w-12 shrink-0"
+                  className="h-px w-4 sm:w-12 shrink-0"
                   style={{
                     background:
                       'linear-gradient(to left, rgba(255,242,246,0), rgba(255,226,236,0.55))',
@@ -604,6 +637,7 @@ export default function App() {
                 setTextOpen(false);
                 setExportOpen(false);
                 setStyleOpen(false);
+                setFlowerOpen(false);
               }
               return next;
             })
@@ -743,6 +777,27 @@ export default function App() {
               onClick={() => {
                 setExportOpen(false);
                 setTextOpen(false);
+                setStyleOpen(false);
+                setFlowerOpen((prev) => !prev);
+              }}
+              className={`flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white/70 whitespace-nowrap shrink-0 cursor-pointer ${
+                flowerOpen
+                  ? 'bg-white/15 text-white'
+                  : 'text-white/75 hover:bg-white/10 hover:text-white'
+              }`}
+              title="Change flower style"
+              aria-expanded={flowerOpen}
+              aria-label="Change flower style"
+            >
+              <Flower2 className="h-4 w-4" />
+              <span className="hidden md:inline">Flower</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExportOpen(false);
+                setTextOpen(false);
+                setFlowerOpen(false);
                 setStyleOpen((prev) => !prev);
               }}
               className={`flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white/70 whitespace-nowrap shrink-0 cursor-pointer ${
@@ -762,6 +817,7 @@ export default function App() {
               onClick={() => {
                 setExportOpen(false);
                 setStyleOpen(false);
+                setFlowerOpen(false);
                 setTrackError(null);
                 setTextOpen((prev) => !prev);
               }}
@@ -822,6 +878,7 @@ export default function App() {
                 onClick={() => {
                   setTextOpen(false);
                   setStyleOpen(false);
+                  setFlowerOpen(false);
                   setExportError(null);
                   setExportOpen((prev) => !prev);
                 }}
@@ -852,6 +909,57 @@ export default function App() {
           aria-hidden="true"
           tabIndex={-1}
         />
+
+        {/* Clean Flower Style Popover (no backdrop-filter over WebGL) */}
+        {dockOpen && flowerOpen && !isRecording && (
+          <div
+            className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,300px)] rounded-2xl border border-white/14 p-3.5 text-left shadow-2xl"
+            style={{ backgroundColor: 'rgba(14, 8, 16, 0.96)' }}
+            role="dialog"
+            aria-label="Flower style"
+          >
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
+              <h2 className="text-sm font-medium text-[#fff4f8]">Flower Style</h2>
+              <button
+                type="button"
+                onClick={() => setFlowerOpen(false)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                aria-label="Close flower menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-2.5 flex flex-col gap-1.5">
+              {FLOWER_STYLES.map((flower) => {
+                const isSelected = flower.id === flowerStyle;
+                return (
+                  <button
+                    key={flower.id}
+                    type="button"
+                    onClick={() => {
+                      setFlowerStyle(flower.id);
+                      engineRef.current?.setFlowerStyle(flower.id);
+                    }}
+                    className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-white/14 text-white border border-white/16'
+                        : 'border border-transparent text-white/75 hover:bg-white/8 hover:text-white'
+                    }`}
+                    aria-pressed={isSelected}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium leading-tight">{flower.name}</div>
+                      <div className="mt-0.5 text-[11px] text-white/50 truncate">
+                        {flower.description}
+                      </div>
+                    </div>
+                    {isSelected && <Check className="h-4 w-4 text-rose-300 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Clean Animation Style Popover (no backdrop-filter over WebGL) */}
         {dockOpen && styleOpen && !isRecording && (
