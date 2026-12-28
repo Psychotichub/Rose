@@ -132,28 +132,41 @@ export class AmbientAudio {
     if (!this.isEnabled || !this.isAnimationPlaying || this.pausedForExport) {
       return;
     }
-    this.removeUnlockListeners();
+    if (this.audio && !this.audio.paused) {
+      this.removeUnlockListeners();
+      return;
+    }
+    // Keep listeners attached until play() actually resolves so a strict browser
+    // rejecting one event type (e.g. pointerup) still unlocks on the click/touchend that follows.
     this.startPlayback();
   };
 
   private bindUnlockListeners() {
     if (this.unlockListenersBound || typeof window === 'undefined') return;
     this.unlockListenersBound = true;
-    window.addEventListener('pointerdown', this.handleUnlockGesture, { passive: true });
-    window.addEventListener('touchstart', this.handleUnlockGesture, { passive: true });
-    window.addEventListener('keydown', this.handleUnlockGesture);
+    window.addEventListener('click', this.handleUnlockGesture, { capture: true, passive: true });
+    window.addEventListener('pointerup', this.handleUnlockGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', this.handleUnlockGesture, { capture: true, passive: true });
+    window.addEventListener('mousedown', this.handleUnlockGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', this.handleUnlockGesture, { capture: true });
   }
 
   private removeUnlockListeners() {
     if (!this.unlockListenersBound || typeof window === 'undefined') return;
     this.unlockListenersBound = false;
-    window.removeEventListener('pointerdown', this.handleUnlockGesture);
-    window.removeEventListener('touchstart', this.handleUnlockGesture);
-    window.removeEventListener('keydown', this.handleUnlockGesture);
+    window.removeEventListener('click', this.handleUnlockGesture, { capture: true });
+    window.removeEventListener('pointerup', this.handleUnlockGesture, { capture: true });
+    window.removeEventListener('touchend', this.handleUnlockGesture, { capture: true });
+    window.removeEventListener('mousedown', this.handleUnlockGesture, { capture: true });
+    window.removeEventListener('keydown', this.handleUnlockGesture, { capture: true });
   }
 
   private startPlayback() {
     const el = this.ensureElement();
+    el.muted = false;
+    if (el.volume <= 0.01) {
+      el.volume = 0.08;
+    }
     const playPromise = el.play();
     if (playPromise) {
       playPromise
@@ -162,10 +175,11 @@ export class AmbientAudio {
           this.fadeTo(this.targetVolume, 350);
         })
         .catch(() => {
-          // Browser blocked unmuted autoplay; arm one-shot gesture unlock
+          // Browser blocked unmuted autoplay; keep capture-phase unlock listeners armed
           this.bindUnlockListeners();
         });
     } else {
+      this.removeUnlockListeners();
       this.fadeTo(this.targetVolume, 350);
     }
   }
@@ -212,6 +226,10 @@ export class AmbientAudio {
     }
     activeCustomRawBuffer = null;
     this.swapSource(DEFAULT_MUSIC_URL);
+  }
+
+  public isPlaying(): boolean {
+    return Boolean(this.audio && !this.audio.paused);
   }
 
   public toggle(enable: boolean) {

@@ -275,9 +275,14 @@ export default function App() {
   };
 
   const handleToggleAudio = () => {
+    const audio = audioRef.current;
+    if (audioOn && audio && !audio.isPlaying()) {
+      audio.toggle(true);
+      return;
+    }
     const next = !audioOn;
     setAudioOn(next);
-    audioRef.current?.toggle(next);
+    audio?.toggle(next);
   };
 
   const handleResetView = () => {
