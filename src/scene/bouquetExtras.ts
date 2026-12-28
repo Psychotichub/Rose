@@ -146,11 +146,11 @@ export function buildRibbonAndHeart(
     c += 1;
     const theta = hash1(c) * Math.PI * 2;
     const v = hash1(c + 3.1) - 0.5;
-    const radX = 0.54;
-    const radZ = 0.44;
+    const radX = 0.48;
+    const radZ = 0.48;
     const x = Math.sin(theta) * radX;
     const z = Math.cos(theta) * radZ;
-    const y = v * 0.34 + Math.cos(theta * 2.0) * 0.025;
+    const y = v * 0.34 + Math.cos(theta * 2.0) * 0.02;
     const isEdge = Math.abs(v) > 0.4;
     const frontFacing = Math.max(Math.cos(theta), -Math.cos(theta) * 0.85);
     const shade = Math.min(1, Math.max(0.28, frontFacing * 0.65 + (isEdge ? 0.38 : 0.16)));
@@ -158,7 +158,7 @@ export function buildRibbonAndHeart(
   }
 
   // 2. Sculpted puffy left & right bow loops (positioned flush on front of full collar)
-  const frontZ = 0.44;
+  const frontZ = 0.48;
   for (const side of [-1, 1]) {
     for (let i = 0; i < 1900; i++) {
       c += 1;
@@ -404,34 +404,43 @@ export function buildAccentFlowers(
   const cPink = new THREE.Color(palette.accentFlowers.pink);
   const tmp = new THREE.Color();
 
-  const clusters: Array<{ pos: [number, number, number]; kind: 'blue' | 'cream' | 'pink'; r: number; petals: number }> = [
-    // Front accent blossoms
-    { pos: [-0.42, -1.28, 0.36], kind: 'blue', r: 0.24, petals: 5 },
-    { pos: [-0.94, -1.16, 0.24], kind: 'cream', r: 0.16, petals: 6 },
-    { pos: [0.68, -1.32, 0.28], kind: 'cream', r: 0.17, petals: 6 },
-    { pos: [0.98, -1.04, 0.22], kind: 'pink', r: 0.18, petals: 5 },
-    { pos: [-0.62, -1.52, 0.18], kind: 'cream', r: 0.12, petals: 5 },
-    { pos: [0.44, -1.5, 0.22], kind: 'blue', r: 0.15, petals: 5 },
-    // Side & rear accent blossoms for 360° polish
-    { pos: [-1.85, -0.15, -0.45], kind: 'cream', r: 0.16, petals: 6 },
-    { pos: [1.92, -0.18, -0.48], kind: 'cream', r: 0.16, petals: 6 },
-    { pos: [-0.65, -1.22, -1.15], kind: 'cream', r: 0.16, petals: 6 },
-    { pos: [0.58, -1.24, -1.16], kind: 'blue', r: 0.2, petals: 5 },
-    { pos: [0.02, -1.42, -1.1], kind: 'pink', r: 0.15, petals: 5 },
-  ];
+  const centerZ = -0.45;
+  const accentKinds: Array<'blue' | 'cream' | 'pink'> = ['blue', 'cream', 'pink'];
+  const clusters: Array<{ pos: [number, number, number]; angle: number; kind: 'blue' | 'cream' | 'pink'; r: number; petals: number }> = [];
+  // Even 360° circular collar ring of 12 delicate accent blossoms oriented radially outward
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2 + Math.PI / 12;
+    const ringR = i % 2 === 0 ? 1.12 : 0.92;
+    const y = i % 2 === 0 ? -1.06 : -1.28;
+    const kind = accentKinds[i % accentKinds.length];
+    clusters.push({
+      pos: [Math.sin(angle) * ringR, y, centerZ + Math.cos(angle) * ringR],
+      angle,
+      kind,
+      r: kind === 'blue' ? 0.2 : 0.16,
+      petals: kind === 'cream' ? 6 : 5,
+    });
+  }
 
   let c = 500;
   for (const cl of clusters) {
     const baseColor = cl.kind === 'blue' ? cBlue : cl.kind === 'cream' ? cCream : cPink;
+    const nx = Math.sin(cl.angle);
+    const nz = Math.cos(cl.angle);
+    const tx = Math.cos(cl.angle);
+    const tz = -Math.sin(cl.angle);
     for (let i = 0; i < 160; i++) {
       c += 1;
       const pIdx = i % cl.petals;
       const baseA = (pIdx / cl.petals) * Math.PI * 2;
       const spread = (hash1(c) - 0.5) * (Math.PI / cl.petals) * 1.15;
       const dist = Math.pow(hash1(c + 4.2), 0.72) * cl.r;
-      const x = cl.pos[0] + Math.cos(baseA + spread) * dist;
-      const y = cl.pos[1] + Math.sin(baseA + spread) * dist;
-      const z = cl.pos[2] + (1.0 - dist / cl.r) * 0.08;
+      const localU = Math.cos(baseA + spread) * dist;
+      const localV = Math.sin(baseA + spread) * dist;
+      const bulge = (1.0 - dist / cl.r) * 0.08;
+      const x = cl.pos[0] + tx * localU + nx * bulge;
+      const y = cl.pos[1] + localV;
+      const z = cl.pos[2] + tz * localU + nz * bulge;
       const bright = dist > cl.r * 0.72 ? 1.25 : 0.75 + 0.4 * (1 - dist / cl.r);
       pos.push(x, y, z);
       tmp.copy(baseColor).multiplyScalar(bright);

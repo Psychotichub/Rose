@@ -11,7 +11,7 @@ import {
 } from './bouquetExtras';
 import { buildGalaxyBackdrop, GalaxyBackdropSystem } from './galaxyBackdrop';
 import { buildLoveTextLayer, LoveTextSystem } from './loveTextLayer';
-import { BOUQUET_PALETTES, ROSE_PLACEMENTS } from './palettes';
+import { BOUQUET_PALETTES, getPlacementsForFlower } from './palettes';
 import { getPetalTextTexture } from './petalTextTexture';
 import { buildRose, BuiltRose } from './roseBuilder';
 import {
@@ -62,17 +62,17 @@ export const FLOWER_STYLES: FlowerStyleOption[] = [
 ];
 
 const CINEMATIC_KEYFRAMES: CameraKeyframe[] = [
-  // Act I: Intimate low macro close-up on the awakening crimson rosebud
-  { t: 0.0, yaw: -0.34, elev: -0.22, dist: 3.15, targetY: 0.72, targetZ: 0.92, fov: 35 },
-  // Act II: Rising arc peering into the opening velvet spiral & woven love text
-  { t: 0.18, yaw: 0.28, elev: 0.34, dist: 3.55, targetY: 0.74, targetZ: 0.92, fov: 38 },
-  // Act IIIa: Graceful hero portrait pull-back
-  { t: 0.38, yaw: -0.22, elev: 0.18, dist: 5.85, targetY: 0.45, targetZ: 0.45, fov: 41 },
-  // Act IIIb: Sweeping right-flank crane rise as the full 360° bouquet unfurls
+  // Act I: Intimate close-up on the awakening upright crown rosebud
+  { t: 0.0, yaw: -0.34, elev: 0.42, dist: 3.3, targetY: 2.18, targetZ: 0.0, fov: 35 },
+  // Act II: Rising arc peering right into the opening velvet spiral & woven love text
+  { t: 0.18, yaw: 0.28, elev: 0.64, dist: 3.6, targetY: 2.16, targetZ: 0.0, fov: 38 },
+  // Act IIIa: Graceful hero portrait pull-back as the upper ring unfurls
+  { t: 0.38, yaw: -0.22, elev: 0.26, dist: 6.1, targetY: 0.72, targetZ: 0.0, fov: 41 },
+  // Act IIIb: Sweeping right-flank crane rise as the full circular 360° bouquet blooms
   { t: 0.56, yaw: 0.62, elev: 0.28, dist: 8.85, targetY: 0.18, targetZ: 0.0, fov: 44 },
   // Act IV: Tender downward crane dip spotlighting the golden ribbon bow & pink heart
   { t: 0.72, yaw: -0.26, elev: -0.14, dist: 6.95, targetY: -1.18, targetZ: 0.22, fov: 39 },
-  // Act V: Majestic wide hero reveal framing the entire arrangement & stardust halo
+  // Act V: Majestic wide hero reveal framing the entire circular arrangement & stardust halo
   { t: 0.88, yaw: 0.06, elev: 0.08, dist: 10.65, targetY: -0.25, targetZ: 0.0, fov: 42 },
   { t: 1.0, yaw: 0.0, elev: 0.06, dist: 10.65, targetY: -0.28, targetZ: 0.0, fov: 42 },
 ];
@@ -86,10 +86,10 @@ const ORBIT_KEYFRAMES: CameraKeyframe[] = [
 ];
 
 const MACRO_KEYFRAMES: CameraKeyframe[] = [
-  { t: 0.0, yaw: -0.22, elev: 0.28, dist: 3.35, targetY: 0.76, targetZ: 0.92, fov: 35 },
-  { t: 0.24, yaw: 0.34, elev: 0.24, dist: 3.6, targetY: 0.86, targetZ: 0.82, fov: 36 },
-  { t: 0.45, yaw: -0.45, elev: 0.32, dist: 4.5, targetY: 1.25, targetZ: 0.32, fov: 38 },
-  { t: 0.66, yaw: 0.42, elev: -0.08, dist: 5.2, targetY: -0.65, targetZ: 0.45, fov: 37 },
+  { t: 0.0, yaw: -0.22, elev: 0.56, dist: 3.35, targetY: 2.16, targetZ: 0.0, fov: 35 },
+  { t: 0.24, yaw: 0.34, elev: 0.48, dist: 3.75, targetY: 1.98, targetZ: 0.0, fov: 36 },
+  { t: 0.45, yaw: -0.45, elev: 0.32, dist: 4.85, targetY: 1.25, targetZ: 0.0, fov: 38 },
+  { t: 0.66, yaw: 0.42, elev: -0.08, dist: 5.4, targetY: -0.55, targetZ: 0.15, fov: 37 },
   { t: 0.86, yaw: -0.1, elev: 0.14, dist: 9.8, targetY: -0.18, targetZ: 0.0, fov: 42 },
   { t: 1.0, yaw: 0.0, elev: 0.08, dist: 10.65, targetY: -0.26, targetZ: 0.0, fov: 42 },
 ];
@@ -542,7 +542,7 @@ export class RoseBouquetEngine {
     }
     this.roses = [];
 
-    for (const placement of ROSE_PLACEMENTS) {
+    for (const placement of getPlacementsForFlower(this.flowerStyle)) {
       const built = buildRose(
         placement,
         this.palette,

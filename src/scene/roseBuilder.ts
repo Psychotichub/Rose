@@ -206,63 +206,70 @@ function evaluatePetalPoint(
     return;
   }
 
-  // Classic velvet rose
-  const angle = petalIndex * GOLDEN_ANGLE + seed * 1.3;
+  // Classic realistic high-centered velvet garden rose (other flower styles above are untouched)
+  const pJitter1 = hash1(seed * 41.3 + petalIndex * 13.7) * 2 - 1;
+  const pJitter2 = hash1(seed * 29.7 + petalIndex * 23.1) * 2 - 1;
+  const pJitter3 = hash1(seed * 17.9 + petalIndex * 7.1) * 2 - 1;
 
-  // Inner petals hug tightly even when bloomed; outer petals open wide into a lush ruffled cup
+  const angle = petalIndex * GOLDEN_ANGLE + seed * 1.3 + pJitter1 * 0.085;
+
+  // Inner petals coil tightly into a raised velvet spiral; outer guard petals cup gracefully without splaying flat
+  const openCurve = Math.pow(petalT, 1.08);
   const openTilt =
-    0.04 + Math.pow(petalT, 0.88) * 1.28 * (0.28 + 0.72 * bloom);
-  const budTilt = -0.14 + Math.pow(petalT, 1.15) * 0.42;
+    0.06 + openCurve * 1.02 * (0.34 + 0.66 * bloom) + pJitter2 * 0.045 * bloom;
+  const budTilt = -0.18 + Math.pow(petalT, 1.35) * 0.34 + pJitter2 * 0.02;
   const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
 
-  // Petal dimensions grow naturally from tight heart to broad velvet outer skirt
-  const baseWidth = THREE.MathUtils.lerp(0.18, 0.62, Math.pow(petalT, 0.78));
-  const petalLength = THREE.MathUtils.lerp(0.46, 1.04, Math.pow(petalT, 0.66));
+  // Compact natural proportions so neighboring roses nestle cleanly in a circular bouquet
+  const baseWidth =
+    THREE.MathUtils.lerp(0.15, 0.49, Math.pow(petalT, 0.76)) * (0.94 + pJitter3 * 0.08);
+  const petalLength =
+    THREE.MathUtils.lerp(0.42, 0.88, Math.pow(petalT, 0.68)) * (0.95 + pJitter2 * 0.07);
 
-  // Classic obovate heart-shaped rose petal silhouette
+  // Broad rounded-heart rose petal silhouette with pinched velvet base
   const widthProfile =
-    Math.pow(Math.sin(Math.min(1, v * 0.96) * Math.PI * 0.88), 0.72) *
-    (0.32 + 0.78 * Math.pow(v, 0.45));
+    Math.pow(Math.sin(Math.min(1, v * 0.96) * Math.PI * 0.89), 0.66) *
+    (0.28 + 0.82 * Math.pow(v, 0.42));
 
-  // Subtle cleft dip at the very top center lip of outer petals
+  // Delicate cleft dip at the very top center lip of outer petals
   const cleft =
-    petalT > 0.35 ? 0.05 * Math.exp(-u * u * 18) * Math.pow(v, 3.0) * bloom : 0;
+    petalT > 0.4 ? 0.042 * Math.exp(-u * u * 20) * Math.pow(v, 3.1) * bloom : 0;
 
   const px = u * baseWidth * widthProfile;
   const pyLocal = petalLength * (v - cleft);
 
-  // Transverse cup curvature (petal hugs inward around center axis)
-  const cupStrength = THREE.MathUtils.lerp(0.14, 0.24, 1.0 - petalT * 0.45);
-  const cupZ = cupStrength * u * u * (0.3 + 0.7 * v);
+  // Deeper sculptural cup curvature gives crisp shadowed folds between layered rose whorls
+  const cupStrength = THREE.MathUtils.lerp(0.19, 0.28, 1.0 - petalT * 0.38);
+  const cupZ = cupStrength * u * u * (0.38 + 0.62 * Math.sin(v * Math.PI * 0.78));
 
-  // Longitudinal arch: inner bud curves slightly inward at top, bloomed lip rolls gracefully outward
+  // High-centered spiral pinch inside, classic reflexed velvet roll on mature outer lip
   const innerCurve =
-    -0.22 * (1.0 - bloom) * Math.pow(v, 2.2) * (0.5 + 0.5 * petalT);
+    -0.25 * (1.0 - bloom * 0.65) * Math.pow(v, 2.0) * (1.0 - petalT * 0.45);
   const lipRoll =
-    Math.pow(Math.max(0, (v - 0.52) / 0.48), 2.15) *
-    (0.08 + 0.36 * bloom * Math.pow(petalT, 0.65));
+    Math.pow(Math.max(0, (v - 0.56) / 0.44), 2.0) *
+    (0.05 + 0.32 * bloom * Math.pow(petalT, 0.82));
 
-  // Subtle outer corner flare (gives crisp pointed rose petal tips)
+  // Crisp pointed reflexed corners characteristic of real hybrid tea roses
   const cornerFlare =
-    Math.pow(Math.abs(u), 2.2) *
-    Math.pow(v, 2.5) *
+    Math.pow(Math.abs(u), 2.1) *
+    Math.pow(v, 2.3) *
     (0.04 + 0.14 * bloom * petalT);
 
-  // Organic ruffled edge wave
-  const ruffleAmp = (0.012 + 0.036 * bloom * petalT) * Math.pow(v, 1.9);
+  // Subtle organic ruffled edge wave
+  const ruffleAmp = (0.008 + 0.024 * bloom * petalT) * Math.pow(v, 1.85);
   const ruffle =
     ruffleAmp *
-    Math.sin(u * 4.4 + petalIndex * 2.17 + seed) *
-    Math.cos(v * 2.6 + petalIndex);
+    Math.sin(u * 4.2 + petalIndex * 2.17 + seed) *
+    Math.cos(v * 2.5 + petalIndex);
 
-  // Radial outward offset (tight spiral in bud, fanned layers in full bloom)
+  // Tight concentric spiral spacing for an authentic layered rose heart
   const radialBase =
-    THREE.MathUtils.lerp(0.035, 0.17, petalT) * (1.0 - bloom * 0.3) +
-    bloom * THREE.MathUtils.lerp(0.02, 0.28, Math.pow(petalT, 1.08));
+    THREE.MathUtils.lerp(0.03, 0.14, petalT) * (1.0 - bloom * 0.2) +
+    bloom * THREE.MathUtils.lerp(0.015, 0.21, Math.pow(petalT, 1.15));
 
   // Local radial-forward coordinate (away from rose center = +Z)
   const zLocal = radialBase - cupZ + innerCurve + lipRoll + cornerFlare + ruffle + surfaceOffset;
-  const yLocal = pyLocal - Math.pow(petalT, 1.5) * 0.12 * bloom;
+  const yLocal = pyLocal - Math.pow(petalT, 1.65) * 0.14 * bloom;
 
   // Pitch petal outward around its base hinge
   const cosT = Math.cos(tilt);
@@ -270,10 +277,10 @@ function evaluatePetalPoint(
   const yRot = yLocal * cosT - zLocal * sinT;
   const zRot = yLocal * sinT + zLocal * cosT;
 
-  // Slight vertical drop for outer petals so bloom forms a lush dome
-  const yFinal = yRot + (1.0 - petalT) * 0.06 * (1.0 - bloom * 0.3) - 0.08;
+  // Keep inner heart slightly raised above outer guard petals for an iconic high-centered rose dome
+  const yFinal = yRot + (1.0 - petalT) * 0.12 * (1.0 - bloom * 0.25) - 0.08;
 
-  // Rotate around rose Y-axis by golden angle
+  // Rotate around rose Y-axis by jittered golden angle
   const cosA = Math.cos(angle);
   const sinA = Math.sin(angle);
   out.set(
@@ -1180,25 +1187,27 @@ export function buildRose(
   const stemMid = new THREE.Color(palette.stem.mid);
   const stemHi = new THREE.Color(palette.stem.highlight);
 
-  // Stem curve runs from rose head base -> centered gathered waist (z = -0.45) -> flared bottom tip
+  // Stem curve runs from rose head base -> circular gathered waist (z = -0.45) -> circular flared bottom tip
   const bouquetCenterZ = -0.45;
+  const dxStem = placement.position[0];
+  const dzStem = placement.position[2] - bouquetCenterZ;
   const headBase = new THREE.Vector3(0, -0.14 * placement.scale, 0)
     .applyEuler(new THREE.Euler(...placement.rotation))
     .add(new THREE.Vector3(...placement.position));
   const waistPt = new THREE.Vector3(
-    placement.stemEndOffset[0] * 0.24,
+    dxStem * 0.16,
     -2.02,
-    bouquetCenterZ + (placement.position[2] - bouquetCenterZ) * 0.14,
+    bouquetCenterZ + dzStem * 0.16,
   );
   const midControl = new THREE.Vector3(
-    (headBase.x + waistPt.x) * 0.5 + placement.stemControlOffset[0] * 0.45,
-    (headBase.y + waistPt.y) * 0.5 + placement.stemControlOffset[1] * 0.25,
-    (headBase.z + waistPt.z) * 0.5 + placement.stemControlOffset[2] * 0.42,
+    (headBase.x + waistPt.x) * 0.5 + placement.stemControlOffset[0] * 0.35,
+    (headBase.y + waistPt.y) * 0.5 + placement.stemControlOffset[1] * 0.2,
+    (headBase.z + waistPt.z) * 0.5 + placement.stemControlOffset[2] * 0.35,
   );
   const bottomPt = new THREE.Vector3(
-    placement.stemEndOffset[0] * 1.12,
+    dxStem * 0.42,
     placement.stemEndOffset[1],
-    bouquetCenterZ + (placement.position[2] - bouquetCenterZ) * 0.42,
+    bouquetCenterZ + dzStem * 0.42,
   );
 
   const curve = new THREE.CatmullRomCurve3([headBase, midControl, waistPt, bottomPt]);

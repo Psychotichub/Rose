@@ -939,6 +939,7 @@ export default function App() {
                     onClick={() => {
                       setFlowerStyle(flower.id);
                       engineRef.current?.setFlowerStyle(flower.id);
+                      setFlowerOpen(false);
                     }}
                     className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer ${
                       isSelected
@@ -990,6 +991,7 @@ export default function App() {
                     onClick={() => {
                       setAnimationStyle(style.id);
                       engineRef.current?.setAnimationStyle(style.id);
+                      setStyleOpen(false);
                     }}
                     className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer ${
                       isSelected

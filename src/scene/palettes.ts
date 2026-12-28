@@ -1,4 +1,5 @@
-import { BouquetPalette, BloomStage, PaletteId, RosePlacement } from './types';
+import * as THREE from 'three';
+import { BouquetPalette, BloomStage, FlowerStyleId, PaletteId, RosePlacement } from './types';
 
 export const BLOOM_STAGES: BloomStage[] = [
   { label: 'Rosebud', threshold: 0 },
@@ -363,15 +364,124 @@ export const BOUQUET_PALETTES: Record<PaletteId, BouquetPalette> = {
   },
 };
 
-/** Hand-composed 11-rose bouquet layout matching the video composition */
+export const RIBBON_WAIST_Y = -2.02;
+export const BOUQUET_CENTER_Z = -0.45;
+export const DOME_CENTER_Y = 0.56;
+export const DOME_RADIUS = 1.66;
+export const DOME_AIM_FOCAL_Y = -0.25;
+
+const _up = new THREE.Vector3(0, 1, 0);
+const _dir = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _euler = new THREE.Euler(0, 0, 0, 'XYZ');
+
+function makeDomePlacement(config: {
+  id: string;
+  colorKey: keyof BouquetPalette['roses'];
+  polarDeg: number;
+  azimuthDeg: number;
+  radiusOffset?: number;
+  tiltJitter?: [number, number];
+  scale: number;
+  petalCount: number;
+  isHero?: boolean;
+  appearStart: number;
+  appearEnd: number;
+  bloomStart: number;
+  bloomEnd: number;
+  maxOpenness: number;
+  stemEndY: number;
+  seed: number;
+  hasLeaves?: boolean;
+}): RosePlacement {
+  const polar = THREE.MathUtils.degToRad(config.polarDeg);
+  const azim = THREE.MathUtils.degToRad(config.azimuthDeg);
+  const radius = DOME_RADIUS + (config.radiusOffset ?? 0);
+  const ringR = radius * Math.sin(polar);
+  const x = ringR * Math.sin(azim);
+  const y = DOME_CENTER_Y + radius * Math.cos(polar);
+  const z = BOUQUET_CENTER_Z + ringR * Math.cos(azim);
+
+  // Orient every flower strictly radially outward from a focal point slightly below dome center
+  // so every ring shows open, inviting blossoms uniformly from front, back, left, right, and top.
+  _dir.set(x, y - DOME_AIM_FOCAL_Y, z - BOUQUET_CENTER_Z);
+  if (_dir.lengthSq() < 1e-6) {
+    _dir.set(0, 1, 0);
+  } else {
+    _dir.normalize();
+  }
+  _quat.setFromUnitVectors(_up, _dir);
+  _euler.setFromQuaternion(_quat, 'XYZ');
+
+  const tx = config.tiltJitter?.[0] ?? 0;
+  const tz = config.tiltJitter?.[1] ?? 0;
+  const dz = z - BOUQUET_CENTER_Z;
+  return {
+    id: config.id,
+    colorKey: config.colorKey,
+    position: [Number(x.toFixed(4)), Number(y.toFixed(4)), Number(z.toFixed(4))],
+    rotation: [
+      Number((_euler.x + tx).toFixed(4)),
+      Number(_euler.y.toFixed(4)),
+      Number((_euler.z + tz).toFixed(4)),
+    ],
+    scale: config.scale,
+    petalCount: config.petalCount,
+    isHero: config.isHero,
+    appearStart: config.appearStart,
+    appearEnd: config.appearEnd,
+    bloomStart: config.bloomStart,
+    bloomEnd: config.bloomEnd,
+    maxOpenness: config.maxOpenness,
+    stemControlOffset: [
+      Number((x * 0.28).toFixed(4)),
+      -0.42,
+      Number((dz * 0.28).toFixed(4)),
+    ],
+    stemEndOffset: [Number((x * 0.42).toFixed(4)), config.stemEndY],
+    seed: config.seed,
+    hasLeaves: config.hasLeaves,
+  };
+}
+
+const UPPER_COLORS: Array<keyof BouquetPalette['roses']> = [
+  'coral',
+  'magenta',
+  'berry',
+  'orchid',
+  'peach',
+  'lavender',
+];
+
+const EQUATOR_COLORS: Array<keyof BouquetPalette['roses']> = [
+  'hero',
+  'peach',
+  'orchid',
+  'coral',
+  'hero',
+  'lavender',
+  'magenta',
+  'berry',
+];
+
+const LOWER_COLORS: Array<keyof BouquetPalette['roses']> = [
+  'berry',
+  'lavender',
+  'coral',
+  'magenta',
+  'orchid',
+  'peach',
+];
+
+/** Perfectly circular 360° dome bouquet (1 apex crown + 6 upper + 8 equator + 6 lower = 21 blooms) */
 export const ROSE_PLACEMENTS: RosePlacement[] = [
-  // Hero central crimson rose — visible from t = 0 as a closed bud, blooms dramatically first
-  {
+  // Apex crown hero blossom — upright at the exact center pole of the circular bouquet
+  makeDomePlacement({
     id: 'hero',
     colorKey: 'hero',
-    position: [0.02, 0.72, 0.52],
-    rotation: [0.28, 0.08, -0.04],
-    scale: 1.38,
+    polarDeg: 0,
+    azimuthDeg: 0,
+    scale: 1.08,
     petalCount: 44,
     isHero: true,
     appearStart: 0.0,
@@ -379,315 +489,170 @@ export const ROSE_PLACEMENTS: RosePlacement[] = [
     bloomStart: 0.03,
     bloomEnd: 0.34,
     maxOpenness: 1.0,
-    stemControlOffset: [-0.04, -0.65, 0.16],
-    stemEndOffset: [0.0, -3.55],
+    stemEndY: -3.52,
     seed: 1.0,
     hasLeaves: true,
-  },
-  // Upper-left lush coral-orange rose
-  {
-    id: 'upper-left-coral',
-    colorKey: 'coral',
-    position: [-1.72, 1.54, -0.18],
-    rotation: [0.34, -0.38, 0.34],
-    scale: 0.98,
-    petalCount: 36,
-    appearStart: 0.36,
-    appearEnd: 0.52,
-    bloomStart: 0.42,
-    bloomEnd: 0.68,
-    maxOpenness: 0.96,
-    stemControlOffset: [-0.55, -0.45, -0.1],
-    stemEndOffset: [-0.36, -3.5],
-    seed: 2.3,
-    hasLeaves: true,
-  },
-  // Upper-right vivid magenta-orchid rose
-  {
-    id: 'upper-right-magenta',
-    colorKey: 'magenta',
-    position: [1.62, 1.48, -0.14],
-    rotation: [0.32, 0.36, -0.34],
-    scale: 1.02,
-    petalCount: 38,
-    appearStart: 0.38,
-    appearEnd: 0.54,
-    bloomStart: 0.44,
-    bloomEnd: 0.7,
-    maxOpenness: 0.98,
-    stemControlOffset: [0.5, -0.48, -0.1],
-    stemEndOffset: [0.35, -3.48],
-    seed: 3.7,
-    hasLeaves: true,
-  },
-  // Top center-back crimson-berry rose crowning the arrangement
-  {
-    id: 'top-center-berry',
-    colorKey: 'berry',
-    position: [-0.28, 2.32, -0.78],
-    rotation: [0.22, -0.12, 0.08],
-    scale: 0.9,
-    petalCount: 32,
-    appearStart: 0.42,
-    appearEnd: 0.58,
-    bloomStart: 0.46,
-    bloomEnd: 0.72,
-    maxOpenness: 0.92,
-    stemControlOffset: [-0.14, -0.32, -0.34],
-    stemEndOffset: [-0.08, -3.42],
-    seed: 4.9,
-    hasLeaves: true,
-  },
-  // Top right-back orchid rose
-  {
-    id: 'top-right-orchid',
-    colorKey: 'orchid',
-    position: [0.98, 2.22, -0.82],
-    rotation: [0.28, 0.25, -0.2],
-    scale: 0.78,
-    petalCount: 28,
-    appearStart: 0.46,
-    appearEnd: 0.62,
-    bloomStart: 0.5,
-    bloomEnd: 0.74,
-    maxOpenness: 0.88,
-    stemControlOffset: [0.28, -0.3, -0.32],
-    stemEndOffset: [0.18, -3.4],
-    seed: 6.1,
-    hasLeaves: true,
-  },
-  // Far-left soft lavender-pink rose
-  {
-    id: 'far-left-lavender',
-    colorKey: 'lavender',
-    position: [-2.42, 0.48, -0.32],
-    rotation: [0.38, -0.62, 0.56],
-    scale: 0.8,
-    petalCount: 30,
-    appearStart: 0.44,
-    appearEnd: 0.6,
-    bloomStart: 0.48,
-    bloomEnd: 0.74,
-    maxOpenness: 0.9,
-    stemControlOffset: [-0.88, -0.62, -0.16],
-    stemEndOffset: [-0.46, -3.46],
-    seed: 7.4,
-    hasLeaves: true,
-  },
-  // Far-right rich berry-crimson rose
-  {
-    id: 'far-right-berry',
-    colorKey: 'berry',
-    position: [2.24, 0.34, -0.22],
-    rotation: [0.38, 0.56, -0.52],
-    scale: 0.88,
-    petalCount: 32,
-    appearStart: 0.46,
-    appearEnd: 0.62,
-    bloomStart: 0.5,
-    bloomEnd: 0.75,
-    maxOpenness: 0.92,
-    stemControlOffset: [0.84, -0.58, -0.12],
-    stemEndOffset: [0.46, -3.46],
-    seed: 8.8,
-    hasLeaves: true,
-  },
-  // Lower-left warm peach-coral rose
-  {
-    id: 'lower-left-peach',
-    colorKey: 'peach',
-    position: [-1.36, -0.42, 0.16],
-    rotation: [0.42, -0.34, 0.28],
-    scale: 0.78,
-    petalCount: 30,
-    appearStart: 0.48,
-    appearEnd: 0.64,
-    bloomStart: 0.52,
-    bloomEnd: 0.76,
-    maxOpenness: 0.92,
-    stemControlOffset: [-0.54, -0.78, 0.08],
-    stemEndOffset: [-0.26, -3.52],
-    seed: 9.5,
-    hasLeaves: true,
-  },
-  // Lower center terracotta-coral rose just above the golden bow
-  {
-    id: 'lower-center-coral',
-    colorKey: 'coral',
-    position: [0.1, -0.82, 0.28],
-    rotation: [0.48, 0.04, -0.02],
-    scale: 0.74,
-    petalCount: 30,
-    appearStart: 0.5,
-    appearEnd: 0.66,
-    bloomStart: 0.54,
-    bloomEnd: 0.78,
-    maxOpenness: 0.9,
-    stemControlOffset: [0.06, -0.68, 0.12],
-    stemEndOffset: [0.06, -3.5],
-    seed: 10.6,
-  },
-  // Lower-right soft rose-magenta blossom
-  {
-    id: 'lower-right-magenta',
-    colorKey: 'magenta',
-    position: [1.4, -0.54, 0.18],
-    rotation: [0.44, 0.3, -0.28],
-    scale: 0.76,
-    petalCount: 30,
-    appearStart: 0.48,
-    appearEnd: 0.65,
-    bloomStart: 0.52,
-    bloomEnd: 0.77,
-    maxOpenness: 0.88,
-    stemControlOffset: [0.56, -0.74, 0.08],
-    stemEndOffset: [0.24, -3.52],
-    seed: 11.9,
-    hasLeaves: true,
-  },
-  // Inner upper-left crimson accent bud
-  {
-    id: 'upper-left-bud',
-    colorKey: 'berry',
-    position: [-1.14, 2.26, -0.72],
-    rotation: [0.24, -0.26, 0.2],
-    scale: 0.64,
-    petalCount: 24,
-    appearStart: 0.5,
-    appearEnd: 0.66,
-    bloomStart: 0.56,
-    bloomEnd: 0.78,
-    maxOpenness: 0.76,
-    stemControlOffset: [-0.36, -0.3, -0.28],
-    stemEndOffset: [-0.22, -3.44],
-    seed: 13.2,
-  },
-  // --- Rear & side-back roses for a full 360° dome bouquet ---
-  // Back center hero-size crimson rose
-  {
-    id: 'back-center-hero',
-    colorKey: 'hero',
-    position: [0.08, 0.88, -1.52],
-    rotation: [-0.42, Math.PI, 0.04],
-    scale: 1.08,
-    petalCount: 34,
-    appearStart: 0.42,
-    appearEnd: 0.6,
-    bloomStart: 0.48,
-    bloomEnd: 0.74,
-    maxOpenness: 0.96,
-    stemControlOffset: [0.04, -0.58, -0.56],
-    stemEndOffset: [0.02, -3.48],
-    seed: 15.4,
-    hasLeaves: true,
-  },
-  // Back upper-left magenta rose
-  {
-    id: 'back-upper-left-magenta',
-    colorKey: 'magenta',
-    position: [-1.32, 1.56, -1.36],
-    rotation: [-0.34, -Math.PI * 0.76, 0.22],
-    scale: 0.92,
-    petalCount: 30,
-    appearStart: 0.44,
-    appearEnd: 0.62,
-    bloomStart: 0.5,
-    bloomEnd: 0.75,
-    maxOpenness: 0.92,
-    stemControlOffset: [-0.48, -0.45, -0.5],
-    stemEndOffset: [-0.28, -3.46],
-    seed: 16.8,
-    hasLeaves: true,
-  },
-  // Back upper-right coral rose
-  {
-    id: 'back-upper-right-coral',
-    colorKey: 'coral',
-    position: [1.36, 1.52, -1.34],
-    rotation: [-0.36, Math.PI * 0.76, -0.22],
-    scale: 0.92,
-    petalCount: 30,
-    appearStart: 0.45,
-    appearEnd: 0.62,
-    bloomStart: 0.5,
-    bloomEnd: 0.76,
-    maxOpenness: 0.94,
-    stemControlOffset: [0.46, -0.44, -0.52],
-    stemEndOffset: [0.28, -3.45],
-    seed: 18.1,
-    hasLeaves: true,
-  },
-  // Back lower-left peach rose
-  {
-    id: 'back-lower-left-peach',
-    colorKey: 'peach',
-    position: [-1.22, -0.32, -1.14],
-    rotation: [-0.52, -Math.PI * 0.72, 0.3],
-    scale: 0.84,
-    petalCount: 28,
-    appearStart: 0.48,
-    appearEnd: 0.65,
-    bloomStart: 0.52,
-    bloomEnd: 0.77,
-    maxOpenness: 0.9,
-    stemControlOffset: [-0.46, -0.68, -0.42],
-    stemEndOffset: [-0.24, -3.5],
-    seed: 19.5,
-    hasLeaves: true,
-  },
-  // Back lower-right orchid rose
-  {
-    id: 'back-lower-right-orchid',
-    colorKey: 'orchid',
-    position: [1.24, -0.36, -1.12],
-    rotation: [-0.5, Math.PI * 0.72, -0.3],
-    scale: 0.84,
-    petalCount: 28,
-    appearStart: 0.48,
-    appearEnd: 0.66,
-    bloomStart: 0.53,
-    bloomEnd: 0.77,
-    maxOpenness: 0.9,
-    stemControlOffset: [0.46, -0.66, -0.42],
-    stemEndOffset: [0.24, -3.5],
-    seed: 20.9,
-    hasLeaves: true,
-  },
-  // Back lower-center berry rose just above rear collar
-  {
-    id: 'back-lower-center-berry',
-    colorKey: 'berry',
-    position: [-0.04, -0.66, -1.24],
-    rotation: [-0.56, Math.PI, -0.04],
-    scale: 0.82,
-    petalCount: 28,
-    appearStart: 0.5,
-    appearEnd: 0.67,
-    bloomStart: 0.54,
-    bloomEnd: 0.78,
-    maxOpenness: 0.88,
-    stemControlOffset: [0.0, -0.62, -0.44],
-    stemEndOffset: [0.0, -3.48],
-    seed: 22.3,
-    hasLeaves: true,
-  },
-  // Back crown lavender rose bridging top gap
-  {
-    id: 'back-top-crown-lavender',
-    colorKey: 'lavender',
-    position: [0.12, 2.18, -1.36],
-    rotation: [-0.24, Math.PI, 0.0],
-    scale: 0.84,
-    petalCount: 28,
-    appearStart: 0.46,
-    appearEnd: 0.63,
-    bloomStart: 0.51,
-    bloomEnd: 0.76,
-    maxOpenness: 0.9,
-    stemControlOffset: [0.04, -0.3, -0.48],
-    stemEndOffset: [0.02, -3.42],
-    seed: 23.7,
-  },
+  }),
+  // Upper circular ring: 6 evenly spaced blooms at 60° intervals
+  ...UPPER_COLORS.map((colorKey, i) =>
+    makeDomePlacement({
+      id: `upper-${i}-${colorKey}`,
+      colorKey,
+      polarDeg: 43,
+      azimuthDeg: i * 60,
+      scale: 0.88,
+      petalCount: 34,
+      appearStart: 0.34 + (i % 3) * 0.035,
+      appearEnd: 0.5 + (i % 3) * 0.035,
+      bloomStart: 0.4 + (i % 3) * 0.035,
+      bloomEnd: 0.68 + (i % 3) * 0.025,
+      maxOpenness: 0.94,
+      stemEndY: -3.44,
+      seed: 2.3 + i * 1.4,
+      hasLeaves: true,
+    }),
+  ),
+  // Equator circular ring: 8 staggered blooms at 45° intervals (+22.5° offset)
+  ...EQUATOR_COLORS.map((colorKey, i) =>
+    makeDomePlacement({
+      id: `equator-${i}-${colorKey}`,
+      colorKey,
+      polarDeg: 80,
+      azimuthDeg: i * 45 + 22.5,
+      scale: 0.9,
+      petalCount: 32,
+      appearStart: 0.4 + (i % 4) * 0.025,
+      appearEnd: 0.56 + (i % 4) * 0.025,
+      bloomStart: 0.46 + (i % 4) * 0.025,
+      bloomEnd: 0.72 + (i % 4) * 0.02,
+      maxOpenness: 0.96,
+      stemEndY: -3.48,
+      seed: 11.1 + i * 1.35,
+      hasLeaves: true,
+    }),
+  ),
+  // Lower skirt circular ring: 6 evenly spaced blooms framing the collar and bow
+  ...LOWER_COLORS.map((colorKey, i) =>
+    makeDomePlacement({
+      id: `lower-${i}-${colorKey}`,
+      colorKey,
+      polarDeg: 116,
+      azimuthDeg: i * 60,
+      scale: 0.82,
+      petalCount: 30,
+      appearStart: 0.46 + (i % 3) * 0.03,
+      appearEnd: 0.63 + (i % 3) * 0.03,
+      bloomStart: 0.51 + (i % 3) * 0.03,
+      bloomEnd: 0.76 + (i % 3) * 0.02,
+      maxOpenness: 0.9,
+      stemEndY: -3.5,
+      seed: 22.4 + i * 1.5,
+      hasLeaves: true,
+    }),
+  ),
 ];
 
-export const RIBBON_WAIST_Y = -2.02;
+function seededSigned(seed: number): number {
+  const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+  return (s - Math.floor(s)) * 2 - 1;
+}
+
+/**
+ * Natural florist-composed circular bouquet specifically tailored for roses:
+ * slightly wider breathing room, layered in/out depth, varied rosebud openness,
+ * and subtle organic tilts so roses read as lush real flowers instead of rigid clones.
+ */
+export const ROSE_BOUQUET_PLACEMENTS: RosePlacement[] = [
+  makeDomePlacement({
+    id: 'rose-hero',
+    colorKey: 'hero',
+    polarDeg: 0,
+    azimuthDeg: 0,
+    radiusOffset: 0.14,
+    tiltJitter: [0.04, -0.03],
+    scale: 1.06,
+    petalCount: 46,
+    isHero: true,
+    appearStart: 0.0,
+    appearEnd: 0.01,
+    bloomStart: 0.03,
+    bloomEnd: 0.34,
+    maxOpenness: 0.96,
+    stemEndY: -3.52,
+    seed: 1.0,
+    hasLeaves: true,
+  }),
+  ...UPPER_COLORS.map((colorKey, i) => {
+    const alt = i % 2 === 0 ? 1 : -1;
+    const j1 = seededSigned(31.4 + i * 7.1);
+    const j2 = seededSigned(52.8 + i * 9.3);
+    return makeDomePlacement({
+      id: `rose-upper-${i}-${colorKey}`,
+      colorKey,
+      polarDeg: 45 + alt * 2.5 + j1 * 1.8,
+      azimuthDeg: i * 60 + j2 * 4.5,
+      radiusOffset: 0.12 + alt * 0.07 + j1 * 0.03,
+      tiltJitter: [j1 * 0.06, j2 * 0.06],
+      scale: alt > 0 ? 0.9 : 0.78,
+      petalCount: alt > 0 ? 38 : 30,
+      appearStart: 0.34 + (i % 3) * 0.035,
+      appearEnd: 0.5 + (i % 3) * 0.035,
+      bloomStart: 0.4 + (i % 3) * 0.035,
+      bloomEnd: 0.68 + (i % 3) * 0.025,
+      maxOpenness: alt > 0 ? 0.94 : 0.74,
+      stemEndY: -3.45,
+      seed: 3.1 + i * 1.9,
+      hasLeaves: true,
+    });
+  }),
+  ...EQUATOR_COLORS.map((colorKey, i) => {
+    const alt = i % 2 === 0 ? 1 : -1;
+    const j1 = seededSigned(71.2 + i * 11.7);
+    const j2 = seededSigned(89.6 + i * 5.9);
+    return makeDomePlacement({
+      id: `rose-equator-${i}-${colorKey}`,
+      colorKey,
+      polarDeg: 81 + alt * 3.0 + j1 * 2.0,
+      azimuthDeg: i * 45 + 22.5 + j2 * 4.0,
+      radiusOffset: 0.14 + alt * 0.08 + j2 * 0.03,
+      tiltJitter: [j2 * 0.07, j1 * 0.07],
+      scale: alt > 0 ? 0.92 : 0.8,
+      petalCount: alt > 0 ? 36 : 30,
+      appearStart: 0.4 + (i % 4) * 0.025,
+      appearEnd: 0.56 + (i % 4) * 0.025,
+      bloomStart: 0.46 + (i % 4) * 0.025,
+      bloomEnd: 0.72 + (i % 4) * 0.02,
+      maxOpenness: alt > 0 ? 0.95 : 0.76,
+      stemEndY: -3.49,
+      seed: 12.7 + i * 1.75,
+      hasLeaves: true,
+    });
+  }),
+  ...LOWER_COLORS.map((colorKey, i) => {
+    const alt = i % 2 === 0 ? 1 : -1;
+    const j1 = seededSigned(103.5 + i * 8.3);
+    const j2 = seededSigned(127.9 + i * 6.7);
+    return makeDomePlacement({
+      id: `rose-lower-${i}-${colorKey}`,
+      colorKey,
+      polarDeg: 114 + alt * 2.5 + j1 * 1.6,
+      azimuthDeg: i * 60 + j2 * 4.5,
+      radiusOffset: 0.09 + alt * 0.06,
+      tiltJitter: [j1 * 0.065, j2 * 0.065],
+      scale: alt > 0 ? 0.84 : 0.74,
+      petalCount: alt > 0 ? 32 : 26,
+      appearStart: 0.46 + (i % 3) * 0.03,
+      appearEnd: 0.63 + (i % 3) * 0.03,
+      bloomStart: 0.51 + (i % 3) * 0.03,
+      bloomEnd: 0.76 + (i % 3) * 0.02,
+      maxOpenness: alt > 0 ? 0.86 : 0.68,
+      stemEndY: -3.51,
+      seed: 24.2 + i * 2.1,
+      hasLeaves: true,
+    });
+  }),
+];
+
+export function getPlacementsForFlower(flowerStyle: FlowerStyleId): RosePlacement[] {
+  return flowerStyle === 'rose' ? ROSE_BOUQUET_PLACEMENTS : ROSE_PLACEMENTS;
+}
