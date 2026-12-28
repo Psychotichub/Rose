@@ -1299,7 +1299,7 @@ export default function App() {
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-white/45">
-                  Replays the full 18s bloom with {trackLabel} attached and automatically downloads your video when finished.
+                  Records the full bloom for at least 30s with {trackLabel} attached and automatically downloads your video when finished.
                 </p>
               </div>
             )}

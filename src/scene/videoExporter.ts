@@ -4,6 +4,7 @@ import { BouquetPalette } from './types';
 
 export type VideoFormat = 'landscape' | 'portrait';
 export type VideoQuality = '4k60' | '1080p60' | '720p30';
+export const MIN_EXPORT_DURATION_SEC = 30;
 
 export interface VideoQualitySpec {
   id: VideoQuality;
@@ -86,6 +87,7 @@ export interface VideoExportOptions {
   includeCode: boolean;
   format: VideoFormat;
   quality?: VideoQuality;
+  minDurationSec?: number;
   getProgress: () => number;
   dedicationPrefix?: string;
   dedicationName?: string;
@@ -564,23 +566,30 @@ export function startVideoExport(options: VideoExportOptions): VideoRecorderHand
       ctx.restore();
     }
 
-    // Smoothly fade out the soundtrack near the end of the trimmed bloom clip
+    // Ensure exports record at least 30s (full bloom + lush 360° showcase hold)
+    const targetDurationSec = Math.max(
+      MIN_EXPORT_DURATION_SEC,
+      options.minDurationSec ?? MIN_EXPORT_DURATION_SEC,
+      VISIBLE_DURATION_SEC + 0.8,
+    );
+
+    // Smoothly fade out the soundtrack near the end of the exported video
     if (
       !fadeOutTriggered &&
       audioGain &&
       options.audioCtx &&
-      progress >= 0.94 &&
-      elapsedSec >= VISIBLE_DURATION_SEC - 0.8
+      progress >= 0.99 &&
+      elapsedSec >= targetDurationSec - 1.6
     ) {
       fadeOutTriggered = true;
       const now = options.audioCtx.currentTime;
       audioGain.gain.cancelScheduledValues(now);
       audioGain.gain.setValueAtTime(audioGain.gain.value, now);
-      audioGain.gain.linearRampToValueAtTime(0.0001, now + 1.45);
+      audioGain.gain.linearRampToValueAtTime(0.0001, now + 1.5);
     }
 
-    // Auto-finish gracefully once the full cinematic bloom film completes + short serene hold
-    if (progress >= 0.999 && elapsedSec >= VISIBLE_DURATION_SEC + 0.8) {
+    // Auto-finish gracefully once both the full bloom AND minimum 30s duration complete
+    if (progress >= 0.999 && elapsedSec >= targetDurationSec) {
       stop();
       return;
     }
