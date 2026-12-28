@@ -101,7 +101,8 @@ const STAR_VERT = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     float twinkle = 0.62 + 0.38 * sin(uTime * (1.8 + aSeed * 3.2) + aSeed * 62.8);
     float distScale = 250.0 / max(2.0, -mvPos.z);
-    gl_PointSize = clamp(aSize * distScale * uPixelRatio * (0.85 + 0.3 * twinkle), 0.8, 12.0);
+    float maxPointPx = 12.0 * max(1.0, uPixelRatio);
+    gl_PointSize = clamp(aSize * distScale * uPixelRatio * (0.85 + 0.3 * twinkle), 0.8, maxPointPx);
     gl_Position = projectionMatrix * mvPos;
 
     vColor = aColor * (0.85 + 0.35 * twinkle);

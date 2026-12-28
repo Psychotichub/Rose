@@ -35,8 +35,11 @@ import { SHADER_CODE_LINES } from './scene/shaderCode';
 import { AnimationStyleId, FlowerStyleId, PaletteId } from './scene/types';
 import {
   canExportVideo,
+  getExportDimensions,
   startVideoExport,
+  VIDEO_QUALITY_PRESETS,
   VideoFormat,
+  VideoQuality,
   VideoRecorderHandle,
 } from './scene/videoExporter';
 
@@ -135,6 +138,7 @@ export default function App() {
   const [trackError, setTrackError] = useState<string | null>(null);
   const [exportWithCode, setExportWithCode] = useState(true);
   const [exportFormat, setExportFormat] = useState<VideoFormat>('portrait');
+  const [exportQuality, setExportQuality] = useState<VideoQuality>('4k60');
   const [isPreparingExport, setIsPreparingExport] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -386,14 +390,17 @@ export default function App() {
     setProgress(0);
     // Pause live background player so the export's synced soundtrack does not double-play
     audioRef.current?.pauseTemporary();
-    // Replay the full cinematic bloom from 0% so the exported video captures the entire film
+    // Replay the full cinematic bloom from 0% and switch WebGL buffer to native export resolution (e.g. true 4K)
+    const dims = getExportDimensions(exportFormat, exportQuality, withCode);
     engineRef.current.replay();
+    engineRef.current.setExportResolution(dims.width, dims.sceneH, dims.uiScale);
 
     const handle = startVideoExport({
       sourceCanvas: engineRef.current.getCanvas(),
       palette: BOUQUET_PALETTES[paletteId],
       includeCode: withCode,
       format: exportFormat,
+      quality: exportQuality,
       getProgress: () => engineRef.current?.getTimeline() ?? 1,
       dedicationPrefix: customText.dedicationPrefix,
       dedicationName: customText.dedicationName,
@@ -405,6 +412,7 @@ export default function App() {
       onStop: () => {
         recorderRef.current = null;
         closeExportAudioCtx();
+        engineRef.current?.restoreDisplayResolution();
         audioRef.current?.resumeIfEnabled();
         if (isMountedRef.current) {
           setIsRecording(false);
@@ -413,6 +421,7 @@ export default function App() {
       onError: (msg) => {
         recorderRef.current = null;
         closeExportAudioCtx();
+        engineRef.current?.restoreDisplayResolution();
         audioRef.current?.resumeIfEnabled();
         if (isMountedRef.current) {
           setIsRecording(false);
@@ -427,6 +436,7 @@ export default function App() {
       setExportOpen(false);
     } else {
       closeExportAudioCtx();
+      engineRef.current?.restoreDisplayResolution();
       audioRef.current?.resumeIfEnabled();
     }
   };
@@ -1223,6 +1233,28 @@ export default function App() {
                     >
                       Landscape 16:9
                     </button>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-[11px] font-medium text-white/55 mb-1.5">
+                    Quality
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/6 p-1">
+                    {(['4k60', '1080p60', '720p30'] as VideoQuality[]).map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setExportQuality(q)}
+                        className={`rounded-lg py-1.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                          exportQuality === q
+                            ? 'bg-white/18 text-white'
+                            : 'text-white/65 hover:text-white'
+                        }`}
+                      >
+                        {VIDEO_QUALITY_PRESETS[q].label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

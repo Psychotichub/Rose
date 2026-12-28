@@ -41,7 +41,8 @@ const SPARKLE_VERT = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     float twinkle = (1.0 - uTwinkleStrength) + uTwinkleStrength * (0.65 + 0.35 * sin(uTime * 4.5 + aSeed * 43.0));
     float distScale = 230.0 / max(1.0, -mvPos.z);
-    gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle, 0.9, 18.0);
+    float maxPointPx = 18.0 * max(1.0, uPixelRatio);
+    gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle, 0.9, maxPointPx);
     gl_Position = projectionMatrix * mvPos;
 
     vColor = aColor * (0.9 + 0.25 * twinkle);
@@ -74,7 +75,8 @@ const TRAIL_VERT = /* glsl */ `
   void main() {
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     float distScale = 230.0 / max(1.0, -mvPos.z);
-    gl_PointSize = clamp(aSize * aLife * distScale * uPixelRatio, 0.0, 14.0);
+    float maxPointPx = 14.0 * max(1.0, uPixelRatio);
+    gl_PointSize = clamp(aSize * aLife * distScale * uPixelRatio, 0.0, maxPointPx);
     gl_Position = projectionMatrix * mvPos;
     vLife = aLife;
   }

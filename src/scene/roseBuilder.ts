@@ -541,7 +541,8 @@ const STIPPLE_VERT = /* glsl */ `
     float twinkle = 0.78 + 0.22 * sin(uTime * 3.6 + aSeed * 37.0);
     float distScale = 230.0 / max(1.0, -mvPos.z);
 
-    gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle, 1.15, 11.5);
+    float maxPointPx = 11.5 * max(1.0, uPixelRatio);
+    gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle, 1.15, maxPointPx);
     gl_Position = projectionMatrix * mvPos;
 
     // Color layering: velvet base -> deep crimson -> vivid mid -> luminous outer lip -> pearlescent rim
@@ -617,7 +618,8 @@ const STEM_VERT = /* glsl */ `
     float twinkle = 0.85 + 0.15 * sin(uTime * 2.8 + aSeed * 25.0);
     float distScale = 220.0 / max(1.0, -mvPos.z);
 
-    gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle * vis, 0.0, 9.0);
+    float maxPointPx = 9.0 * max(1.0, uPixelRatio);
+    gl_PointSize = clamp(aSize * distScale * uPixelRatio * twinkle * vis, 0.0, maxPointPx);
     gl_Position = projectionMatrix * mvPos;
 
     vColor = aBaseColor * (0.7 + 0.55 * aShade) * twinkle;

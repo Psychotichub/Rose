@@ -193,6 +193,7 @@ export class RoseBouquetEngine {
   private handleResizeBound: () => void;
   private handleContextLostBound: (e: Event) => void;
   private handleContextRestoredBound: () => void;
+  private isExportResizing = false;
 
   constructor(
     container: HTMLElement,
@@ -735,8 +736,41 @@ export class RoseBouquetEngine {
     );
   }
 
-  private handleResize() {
+  private applyPixelRatioToScene(ratio: number) {
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Points || obj instanceof THREE.Mesh) {
+        const mat = obj.material;
+        if (mat instanceof THREE.ShaderMaterial && mat.uniforms.uPixelRatio) {
+          mat.uniforms.uPixelRatio.value = ratio;
+        }
+      }
+    });
+  }
+
+  public setExportResolution(width: number, height: number, pixelScale: number) {
     if (this.disposed) return;
+    this.isExportResizing = true;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
+    this.applyPixelRatioToScene(pixelScale);
+    if (!this.userHasOrbited) {
+      this.snapCameraToTimeline(this.timeline);
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  public restoreDisplayResolution() {
+    if (this.disposed) return;
+    this.isExportResizing = false;
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.applyPixelRatioToScene(this.pixelRatio);
+    this.handleResize();
+  }
+
+  private handleResize() {
+    if (this.disposed || this.isExportResizing) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.camera.aspect = width / height;
