@@ -2,6 +2,7 @@ export type PaletteId = 'crimson' | 'sapphire' | 'champagne' | 'autumn';
 
 export type AnimationStyleId =
   | 'cinema'
+  | 'poetry'
   | 'orbit'
   | 'macro'
   | 'spiral'

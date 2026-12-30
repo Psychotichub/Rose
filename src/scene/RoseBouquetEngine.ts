@@ -54,6 +54,7 @@ interface CameraKeyframe {
 
 export const ANIMATION_STYLES: AnimationStyleOption[] = [
   { id: 'cinema', name: 'Cinema', description: 'Sweeping 5-act crane reveal' },
+  { id: 'poetry', name: 'Poetry Zoom', description: 'Zoom to petal text & pull wide' },
   { id: 'orbit', name: '360° Orbit', description: 'Continuous full-dome glide' },
   { id: 'macro', name: 'Petal Drift', description: 'Close-up poetry sweep' },
   { id: 'spiral', name: 'Spiral Rise', description: 'Helix ascending from heart' },
@@ -162,8 +163,24 @@ const STARDUST_KEYFRAMES: CameraKeyframe[] = [
   { t: 1.0, yaw: 0.0, elev: 0.08, dist: 10.85, targetY: -0.24, targetZ: 0.0, fov: 42 },
 ];
 
+const POETRY_KEYFRAMES: CameraKeyframe[] = [
+  // Act I: Ultra-close opening right inside the hero flower's glowing petal text layer
+  { t: 0.0, yaw: -0.06, elev: 0.84, dist: 1.52, targetY: 2.4, targetZ: -0.45, fov: 36 },
+  // Act IIa: Crystal-clear close hold as the petals unfurl and woven quotes fill the frame
+  { t: 0.22, yaw: 0.04, elev: 0.78, dist: 1.58, targetY: 2.38, targetZ: -0.45, fov: 35 },
+  // Act IIb: Slow intimate pan across the curved velvet petals to read the woven text
+  { t: 0.42, yaw: 0.28, elev: 0.72, dist: 1.72, targetY: 2.32, targetZ: -0.43, fov: 35 },
+  // Act III: Glide close across the front bloom layer & drifting golden love quotes
+  { t: 0.6, yaw: 0.14, elev: 0.26, dist: 2.18, targetY: 1.12, targetZ: 1.05, fov: 36 },
+  // Act IV: Sweeping crane pull-out revealing the full blooming circular bouquet & heart
+  { t: 0.84, yaw: -0.22, elev: 0.15, dist: 9.85, targetY: -0.12, targetZ: 0.0, fov: 41 },
+  // Act V: Majestic wide cinema hold showcasing the entire arrangement
+  { t: 1.0, yaw: 0.0, elev: 0.08, dist: 11.35, targetY: -0.24, targetZ: 0.0, fov: 42 },
+];
+
 const STYLE_KEYFRAMES: Record<AnimationStyleId, CameraKeyframe[]> = {
   cinema: CINEMATIC_KEYFRAMES,
+  poetry: POETRY_KEYFRAMES,
   orbit: ORBIT_KEYFRAMES,
   macro: MACRO_KEYFRAMES,
   spiral: SPIRAL_KEYFRAMES,
@@ -574,6 +591,9 @@ export class RoseBouquetEngine {
         0.3 + 0.12 * Math.sin(this.elapsed * 1.15) + 0.06 * Math.sin(this.elapsed * 2.6) + 0.14 * this.timeline;
     } else if (this.animationStyle === 'spotlight') {
       auraPulse = 0.24 + 0.24 * smoothstep(0.1, 0.85, this.timeline) + 0.06 * Math.sin(this.elapsed * 0.9);
+    } else if (this.animationStyle === 'poetry') {
+      const textZoomBand = 1.0 - smoothstep(0.56, 0.78, this.timeline);
+      auraPulse = THREE.MathUtils.lerp(0.32, 0.14, textZoomBand) + 0.05 * Math.sin(this.elapsed * 0.75);
     }
     this.auraMaterial.opacity = auraPulse;
     const heartReveal = smoothstep(0.68, 0.86, this.timeline);
@@ -582,7 +602,15 @@ export class RoseBouquetEngine {
     this.controls.update();
     if (this.composer && this.bokehPass) {
       const focusDist = this.camera.position.distanceTo(this.controls.target);
-      (this.bokehPass.uniforms as Record<string, THREE.IUniform>).focus.value = focusDist;
+      const bokehUniforms = this.bokehPass.uniforms as Record<string, THREE.IUniform>;
+      bokehUniforms.focus.value = focusDist;
+      if (this.animationStyle === 'poetry') {
+        const textZoomBand = 1.0 - smoothstep(0.56, 0.78, this.timeline);
+        // Slightly crisper aperture right on the petals so woven poetry text stays razor-sharp
+        bokehUniforms.aperture.value = THREE.MathUtils.lerp(0.00095, 0.00068, textZoomBand);
+      } else {
+        bokehUniforms.aperture.value = 0.00105;
+      }
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -641,6 +669,10 @@ export class RoseBouquetEngine {
     } else if (this.animationStyle === 'macro') {
       floatAmp = 0.06;
       swayAmp = 0.055;
+    } else if (this.animationStyle === 'poetry') {
+      const textZoomBand = 1.0 - smoothstep(0.56, 0.78, this.timeline);
+      floatAmp = THREE.MathUtils.lerp(0.09, 0.015, textZoomBand);
+      swayAmp = THREE.MathUtils.lerp(0.035, 0.008, textZoomBand);
     }
 
     this.bouquetRoot.position.y = Math.sin(this.elapsed * 0.72) * floatAmp;
@@ -750,6 +782,9 @@ export class RoseBouquetEngine {
     this.animationStyle = style;
     this.showcaseAngle = 0.0;
     this.userHasOrbited = false;
+    if (style === 'poetry') {
+      this.snapCameraToTimeline(this.timeline);
+    }
   }
 
   private computeCameraPose(
@@ -813,6 +848,11 @@ export class RoseBouquetEngine {
       } else if (this.animationStyle === 'macro') {
         yaw += this.showcaseAngle + Math.sin(this.elapsed * 0.38) * 0.08;
         elev += Math.sin(this.elapsed * 0.29) * 0.06;
+      } else if (this.animationStyle === 'poetry') {
+        const textZoomBand = 1.0 - smoothstep(0.56, 0.78, tRaw);
+        const breath = THREE.MathUtils.lerp(1.0, 0.25, textZoomBand);
+        yaw += this.showcaseAngle * 0.8 + Math.sin(this.elapsed * 0.28) * 0.04 * breath;
+        elev += Math.sin(this.elapsed * 0.22) * 0.03 * breath;
       } else {
         yaw += this.showcaseAngle + Math.sin(this.elapsed * 0.28) * 0.04;
         elev += Math.sin(this.elapsed * 0.21) * 0.045;
@@ -851,6 +891,12 @@ export class RoseBouquetEngine {
       bouquetReveal = smoothstep(0.68, 0.9, tRaw);
       requiredHalfW = THREE.MathUtils.lerp(1.95, 3.85, bouquetReveal);
       requiredHalfH = THREE.MathUtils.lerp(1.75, 3.65, bouquetReveal);
+    } else if (this.animationStyle === 'poetry') {
+      // Zero clamping during the close-up text phase so the camera truly hugs the petals even on portrait phones
+      const wideFactor = smoothstep(0.56, 0.84, tRaw);
+      bouquetReveal = wideFactor;
+      requiredHalfW = THREE.MathUtils.lerp(0.0, 3.9, wideFactor);
+      requiredHalfH = THREE.MathUtils.lerp(0.0, 3.7, wideFactor);
     }
 
     const minFitDist = Math.max(requiredHalfW / tanH, requiredHalfH / tanV);
