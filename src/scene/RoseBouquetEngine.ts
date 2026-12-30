@@ -326,7 +326,7 @@ export class RoseBouquetEngine {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 0.9;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(this.pixelRatio);
@@ -348,18 +348,18 @@ export class RoseBouquetEngine {
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.envRenderTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.56;
+    this.scene.environmentIntensity = 0.22;
     pmremGenerator.dispose();
 
-    // Balanced warm/cool 3-point studio lighting rig + soft shadow mapping
+    // High-contrast warm/cool 3-point studio lighting rig + soft shadow mapping
     this.hemiLight = new THREE.HemisphereLight(
       new THREE.Color('#9cb4ee'),
       new THREE.Color(this.palette.roses.hero.velvet),
-      0.72,
+      0.26,
     );
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight('#fff2e2', 2.85);
+    this.keyLight = new THREE.DirectionalLight('#fff2e2', 2.05);
     this.keyLight.position.set(5.4, 7.2, 6.2);
     this.keyLight.castShadow = !this.isSoftwareGl;
     this.keyLight.shadow.mapSize.width = 2048;
@@ -376,7 +376,7 @@ export class RoseBouquetEngine {
     this.keyLight.shadow.radius = 4.5;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight('#b9d4ff', 1.45);
+    this.rimLight = new THREE.DirectionalLight('#b9d4ff', 0.72);
     this.rimLight.position.set(-5.2, 4.6, -6.5);
     this.scene.add(this.rimLight);
 
@@ -404,7 +404,7 @@ export class RoseBouquetEngine {
     this.scene.add(this.bouquetRoot);
 
     // Warm emissive bounce light inside the crystal heart illuminating the lower petals & stems
-    this.heartLight = new THREE.PointLight(new THREE.Color(this.palette.heart.glow), 2.4, 8.5, 2.0);
+    this.heartLight = new THREE.PointLight(new THREE.Color(this.palette.heart.glow), 1.4, 8.0, 2.0);
     this.heartLight.position.set(0, RIBBON_WAIST_Y + 0.12, 0.42);
     this.bouquetRoot.add(this.heartLight);
 
@@ -438,7 +438,7 @@ export class RoseBouquetEngine {
       map: this.auraTexture,
       color: new THREE.Color(this.palette.roses.hero.mid),
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.18,
       depthWrite: false,
       depthTest: true,
       blending: THREE.AdditiveBlending,
@@ -458,8 +458,8 @@ export class RoseBouquetEngine {
 
       const bokeh = new BokehPass(this.scene, this.camera, {
         focus: 9.0,
-        aperture: 0.00105,
-        maxblur: 0.0048,
+        aperture: 0.00028,
+        maxblur: 0.0014,
       });
       // Hide non-solid Points & Sprites ONLY during BokehPass depth pre-pass so stars/stipples don't write square depth quads
       const origBokehRender = bokeh.render.bind(bokeh);
@@ -481,9 +481,9 @@ export class RoseBouquetEngine {
 
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.22,
-        0.38,
-        0.88,
+        0.14,
+        0.32,
+        0.96,
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -583,25 +583,25 @@ export class RoseBouquetEngine {
       }
     }
 
-    // Subtle breathing pulse on volumetric backlight aura (style-reactive)
-    let auraPulse = 0.28 + 0.1 * Math.sin(this.elapsed * 0.8) + 0.12 * this.timeline;
+    // Subtle breathing pulse on volumetric backlight aura (style-reactive, restrained for rich contrast)
+    let auraPulse = 0.14 + 0.05 * Math.sin(this.elapsed * 0.8) + 0.07 * this.timeline;
     if (this.animationStyle === 'heartbeat') {
       const beatPhase = (this.elapsed * 0.92) % 1.0;
       const lub = Math.exp(-Math.pow((beatPhase - 0.12) * 15, 2));
       const dub = Math.exp(-Math.pow((beatPhase - 0.28) * 18, 2)) * 0.65;
-      auraPulse = 0.24 + (lub + dub) * 0.34 + 0.1 * this.timeline;
+      auraPulse = 0.12 + (lub + dub) * 0.18 + 0.06 * this.timeline;
     } else if (this.animationStyle === 'stardust') {
       auraPulse =
-        0.3 + 0.12 * Math.sin(this.elapsed * 1.15) + 0.06 * Math.sin(this.elapsed * 2.6) + 0.14 * this.timeline;
+        0.16 + 0.06 * Math.sin(this.elapsed * 1.15) + 0.04 * Math.sin(this.elapsed * 2.6) + 0.08 * this.timeline;
     } else if (this.animationStyle === 'spotlight') {
-      auraPulse = 0.24 + 0.24 * smoothstep(0.1, 0.85, this.timeline) + 0.06 * Math.sin(this.elapsed * 0.9);
+      auraPulse = 0.12 + 0.14 * smoothstep(0.1, 0.85, this.timeline) + 0.04 * Math.sin(this.elapsed * 0.9);
     } else if (this.animationStyle === 'poetry') {
       const textZoomBand = 1.0 - smoothstep(0.56, 0.78, this.timeline);
-      auraPulse = THREE.MathUtils.lerp(0.32, 0.14, textZoomBand) + 0.05 * Math.sin(this.elapsed * 0.75);
+      auraPulse = THREE.MathUtils.lerp(0.18, 0.08, textZoomBand) + 0.03 * Math.sin(this.elapsed * 0.75);
     }
     this.auraMaterial.opacity = auraPulse;
     const heartReveal = smoothstep(0.68, 0.86, this.timeline);
-    this.heartLight.intensity = (1.6 + Math.max(0, Math.sin(this.elapsed * 2.8)) * 1.4) * heartReveal;
+    this.heartLight.intensity = (0.9 + Math.max(0, Math.sin(this.elapsed * 2.8)) * 0.7) * heartReveal;
 
     this.controls.update();
     if (this.composer && this.bokehPass) {
@@ -610,10 +610,12 @@ export class RoseBouquetEngine {
       bokehUniforms.focus.value = focusDist;
       if (this.animationStyle === 'poetry') {
         const textZoomBand = 1.0 - smoothstep(0.56, 0.78, this.timeline);
-        // Slightly crisper aperture right on the petals so woven poetry text stays razor-sharp
-        bokehUniforms.aperture.value = THREE.MathUtils.lerp(0.00095, 0.00068, textZoomBand);
+        // Very subtle optical depth of field so both close petal text and background stars stay crisp
+        bokehUniforms.aperture.value = THREE.MathUtils.lerp(0.00024, 0.00032, textZoomBand);
+        bokehUniforms.maxblur.value = THREE.MathUtils.lerp(0.0012, 0.0018, textZoomBand);
       } else {
-        bokehUniforms.aperture.value = 0.00105;
+        bokehUniforms.aperture.value = 0.00028;
+        bokehUniforms.maxblur.value = 0.0014;
       }
       this.composer.render();
     } else {

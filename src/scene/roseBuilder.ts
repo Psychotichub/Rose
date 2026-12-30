@@ -1101,16 +1101,16 @@ export function buildRose(
     roughness: 1.0,
     roughnessMap: pbrTextures.petalRoughnessMap,
     metalness: 0.0,
-    sheen: 0.95,
-    sheenRoughness: 0.44,
+    sheen: 0.52,
+    sheenRoughness: 0.56,
     sheenColor: _cOuter.clone(),
-    clearcoat: 0.16,
-    clearcoatRoughness: 0.36,
+    clearcoat: 0.09,
+    clearcoatRoughness: 0.42,
     normalMap: pbrTextures.petalNormalMap,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(1.2, 1.2),
     emissive: _cOuter.clone(),
     emissiveMap: pbrTextures.petalEmissiveMap,
-    emissiveIntensity: 0.36,
+    emissiveIntensity: 0.12,
     side: THREE.DoubleSide,
     depthWrite: true,
     depthTest: true,
@@ -1149,11 +1149,11 @@ export function buildRose(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float petalShade = smoothstep(0.0, 0.94, vPetalV) * (0.46 + 0.54 * vPetalT);
-        vec3 basePetal = mix(uVelvetColor, uInnerColor, smoothstep(0.02, 0.48, vPetalV));
-        basePetal = mix(basePetal, uMidColor, smoothstep(0.32, 0.78, vPetalV) * (0.55 + 0.45 * vPetalT));
-        basePetal = mix(basePetal, uOuterColor, smoothstep(0.7, 0.98, vPetalV) * 0.85);
-        basePetal = mix(uVelvetColor * 0.72, basePetal, 0.35 + 0.65 * petalShade);
+        float petalShade = pow(smoothstep(0.0, 0.95, vPetalV) * (0.28 + 0.72 * vPetalT), 1.32);
+        vec3 basePetal = mix(uVelvetColor * 0.65, uInnerColor, smoothstep(0.06, 0.5, vPetalV));
+        basePetal = mix(basePetal, uMidColor, smoothstep(0.36, 0.8, vPetalV) * (0.48 + 0.52 * vPetalT));
+        basePetal = mix(basePetal, uOuterColor, smoothstep(0.72, 0.98, vPetalV) * 0.88);
+        basePetal = mix(uVelvetColor * 0.26, basePetal, 0.18 + 0.82 * petalShade);
         diffuseColor.rgb = basePetal;`,
       )
       .replace(
@@ -1165,14 +1165,14 @@ export function buildRose(
         }
         float vDist = length(vViewPosition);
         float zoomReveal = smoothstep(7.2, 2.5, vDist);
-        float farHint = 0.08 + 0.92 * zoomReveal;
+        float farHint = 0.05 + 0.95 * zoomReveal;
         float textMask = texture2D(uTextMap, poetryUv).r * uTextRevealOn;
-        vec3 textGrad = mix(uInnerColor * 1.2, uMidColor * 1.25, smoothstep(0.1, 0.58, vPetalV));
-        textGrad = mix(textGrad, uOuterColor * 1.3, smoothstep(0.54, 0.94, vPetalV));
+        vec3 textGrad = mix(uInnerColor * 1.15, uMidColor * 1.22, smoothstep(0.1, 0.58, vPetalV));
+        textGrad = mix(textGrad, uOuterColor * 1.26, smoothstep(0.54, 0.94, vPetalV));
         textGrad = mix(textGrad, uRimColor * 1.25, smoothstep(0.75, 1.0, vPetalV) * 0.72);
-        float poetryBoost = mix(0.42, 1.28, zoomReveal);
-        float rimLipEm = smoothstep(0.84, 1.0, vPetalV) * 0.28;
-        totalEmissiveRadiance = totalEmissiveRadiance * (0.45 + 0.55 * vPetalT)
+        float poetryBoost = mix(0.28, 1.26, zoomReveal);
+        float rimLipEm = smoothstep(0.86, 1.0, vPetalV) * 0.14;
+        totalEmissiveRadiance = totalEmissiveRadiance * (0.2 + 0.8 * vPetalT)
           + uRimColor * rimLipEm
           + textGrad * textMask * farHint * poetryBoost;`,
       );
@@ -1378,7 +1378,7 @@ export function buildRose(
       uOuterColor: { value: _cOuter.clone() },
       uRimColor: { value: _cRim.clone() },
       uTextRevealOn: { value: 1.0 },
-      uOpacity: { value: 0.34 },
+      uOpacity: { value: 0.2 },
     },
     transparent: true,
     depthTest: true,
@@ -1640,7 +1640,7 @@ export function buildRose(
     normalMap: pbrTextures.leafNormalMap,
     normalScale: new THREE.Vector2(0.75, 0.75),
     emissive: stemDark.clone(),
-    emissiveIntensity: 0.28,
+    emissiveIntensity: 0.1,
   });
 
   const stemTubeGeo = new THREE.TubeGeometry(curve, 24, placement.isHero ? 0.056 : 0.044, 8, false);
@@ -1970,7 +1970,7 @@ export function buildRose(
       normalMap: pbrTextures.leafNormalMap,
       normalScale: new THREE.Vector2(0.95, 0.95),
       emissive: stemMid.clone(),
-      emissiveIntensity: 0.16,
+      emissiveIntensity: 0.07,
       side: THREE.DoubleSide,
       depthWrite: true,
       depthTest: true,
