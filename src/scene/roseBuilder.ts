@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BotanicalPbrTextures } from './petalPbrTextures';
 import { BouquetPalette, FlowerStyleId, RoseColorSet, RosePlacement } from './types';
 
 const GOLDEN_ANGLE = 2.399963229728653;
@@ -48,32 +49,43 @@ function evaluatePetalPoint(
     const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
     const tierFrac = tiers > 1 ? tierIdx / (tiers - 1) : 0;
     const idxInTier = petalIndex % perTier;
+    const pJitter1 = hash1(seed * 37.1 + petalIndex * 11.3) * 2 - 1;
+    const pJitter2 = hash1(seed * 23.7 + petalIndex * 19.1) * 2 - 1;
+    const pJitter3 = hash1(seed * 13.9 + petalIndex * 7.3) * 2 - 1;
     const angle =
-      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.4;
+      (idxInTier / perTier) * Math.PI * 2 +
+      tierIdx * (Math.PI / perTier) +
+      seed * 0.4 +
+      pJitter1 * 0.055;
 
-    const budTilt = 0.08 + tierFrac * 0.32;
-    const openTilt = 0.34 + tierFrac * 1.12;
+    const budTilt = 0.06 + tierFrac * 0.24 + pJitter2 * 0.018;
+    const openTilt =
+      0.22 + tierFrac * 0.78 * (0.4 + 0.6 * bloom) + pJitter2 * 0.038 * bloom;
     const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
 
-    const baseWidth = THREE.MathUtils.lerp(0.24, 0.44, tierFrac);
-    const petalLength = THREE.MathUtils.lerp(0.76, 1.14, tierFrac);
-    // Pointed boat-shaped sacred lotus petal
+    const baseWidth =
+      THREE.MathUtils.lerp(0.18, 0.31, tierFrac) * (0.94 + pJitter3 * 0.08);
+    const petalLength =
+      THREE.MathUtils.lerp(0.49, 0.77, tierFrac) * (0.95 + pJitter2 * 0.06);
+    // Pointed boat-shaped sacred lotus petal proportioned to sit cleanly in the circular dome
     const widthProfile =
-      Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.72) * (1.0 - Math.pow(v, 3.2) * 0.22);
+      Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.72) * (1.0 - Math.pow(v, 3.2) * 0.2);
     const px = u * baseWidth * widthProfile;
     const pyLocal = petalLength * v;
 
-    const cupZ = 0.22 * u * u * Math.sin(v * Math.PI) + 0.045 * Math.exp(-u * u * 22.0) * v;
-    const innerCurve = -0.18 * (1.0 - bloom) * Math.pow(v, 2.0);
-    const tipCurl = Math.pow(v, 2.6) * (0.06 + 0.22 * bloom * tierFrac);
-    const radialBase = THREE.MathUtils.lerp(0.08, 0.24, tierFrac);
+    const cupZ =
+      0.22 * u * u * Math.sin(v * Math.PI) + 0.038 * Math.exp(-u * u * 22.0) * v;
+    const innerCurve = -0.18 * (1.0 - bloom * 0.68) * Math.pow(v, 2.0);
+    const tipCurl = Math.pow(v, 2.55) * (0.04 + 0.14 * bloom * tierFrac);
+    const radialBase =
+      THREE.MathUtils.lerp(0.05, 0.145, tierFrac) * (1.0 - bloom * 0.12);
 
     const zLocal = radialBase - cupZ + innerCurve + tipCurl + surfaceOffset;
-    const yLocal = pyLocal - tierFrac * 0.1 * bloom;
+    const yLocal = pyLocal - tierFrac * 0.08 * bloom;
 
     const cosT = Math.cos(tilt);
     const sinT = Math.sin(tilt);
-    const yRot = yLocal * cosT - zLocal * sinT - 0.12;
+    const yRot = yLocal * cosT - zLocal * sinT - 0.1;
     const zRot = yLocal * sinT + zLocal * cosT;
 
     const cosA = Math.cos(angle);
@@ -87,34 +99,45 @@ function evaluatePetalPoint(
     const perTier = Math.max(3, Math.ceil(petalCount / tiers));
     const tierIdx = Math.min(1, Math.floor(petalIndex / perTier));
     const idxInTier = petalIndex % perTier;
+    const pJitter1 = hash1(seed * 33.7 + petalIndex * 15.1) * 2 - 1;
+    const pJitter2 = hash1(seed * 21.3 + petalIndex * 11.7) * 2 - 1;
+    const pJitter3 = hash1(seed * 19.1 + petalIndex * 5.9) * 2 - 1;
     const angle =
-      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.35;
+      (idxInTier / perTier) * Math.PI * 2 +
+      tierIdx * (Math.PI / perTier) +
+      seed * 0.35 +
+      pJitter1 * 0.05;
 
-    // Closed egg goblet opening into a graceful royal chalice
-    const budTilt = 0.02 + tierIdx * 0.08;
-    const openTilt = 0.24 + tierIdx * 0.32;
+    // Closed egg goblet opening into a refined sculpted chalice matching rose dome footprint
+    const budTilt = 0.02 + tierIdx * 0.06 + pJitter2 * 0.015;
+    const openTilt =
+      0.18 + tierIdx * 0.24 * (0.45 + 0.55 * bloom) + pJitter2 * 0.032 * bloom;
     const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
 
-    const baseWidth = THREE.MathUtils.lerp(0.46, 0.56, tierIdx);
-    const petalLength = THREE.MathUtils.lerp(1.16, 1.08, tierIdx);
-    const widthProfile = Math.pow(Math.sin(Math.min(1, v * 0.94) * Math.PI), 0.58) * (0.45 + 0.62 * Math.sin(v * Math.PI * 0.72));
+    const baseWidth =
+      THREE.MathUtils.lerp(0.32, 0.4, tierIdx) * (0.94 + pJitter3 * 0.07);
+    const petalLength =
+      THREE.MathUtils.lerp(0.84, 0.78, tierIdx) * (0.95 + pJitter2 * 0.06);
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v * 0.94) * Math.PI), 0.6) *
+      (0.45 + 0.6 * Math.sin(v * Math.PI * 0.72));
 
     const px = u * baseWidth * widthProfile;
     const pyLocal = petalLength * v;
 
-    // Deep sculptural goblet cup bowing outward mid-petal and curving gently back inward near rim
-    const bellyBulge = Math.sin(v * Math.PI) * (0.28 + 0.08 * tierIdx);
-    const cupZ = 0.3 * u * u * (0.35 + 0.65 * Math.sin(v * Math.PI));
-    const lipFlare = Math.pow(Math.max(0, (v - 0.68) / 0.32), 2.0) * 0.16 * bloom;
-    const inwardTip = -0.26 * (1.0 - bloom * 0.68) * Math.pow(v, 2.35);
-    const radialBase = THREE.MathUtils.lerp(0.06, 0.13, tierIdx);
+    // Deep sculptural goblet cup bowing outward mid-petal and curving inward near rim
+    const bellyBulge = Math.sin(v * Math.PI) * (0.19 + 0.055 * tierIdx);
+    const cupZ = 0.24 * u * u * (0.35 + 0.65 * Math.sin(v * Math.PI));
+    const lipFlare = Math.pow(Math.max(0, (v - 0.68) / 0.32), 2.0) * 0.11 * bloom;
+    const inwardTip = -0.2 * (1.0 - bloom * 0.68) * Math.pow(v, 2.35);
+    const radialBase = THREE.MathUtils.lerp(0.045, 0.095, tierIdx);
 
     const zLocal = radialBase + bellyBulge - cupZ + inwardTip + lipFlare + surfaceOffset;
-    const yLocal = pyLocal - 0.06;
+    const yLocal = pyLocal - 0.05;
 
     const cosT = Math.cos(tilt);
     const sinT = Math.sin(tilt);
-    const yRot = yLocal * cosT - zLocal * sinT - 0.14;
+    const yRot = yLocal * cosT - zLocal * sinT - 0.11;
     const zRot = yLocal * sinT + zLocal * cosT;
 
     const cosA = Math.cos(angle);
@@ -124,38 +147,52 @@ function evaluatePetalPoint(
   }
 
   if (flowerStyle === 'lily') {
-    const tiers = petalCount >= 9 ? 2 : 2;
+    const tiers = 2;
     const perTier = Math.max(3, Math.ceil(petalCount / tiers));
     const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
     const idxInTier = petalIndex % perTier;
+    const pJitter1 = hash1(seed * 43.1 + petalIndex * 12.9) * 2 - 1;
+    const pJitter2 = hash1(seed * 27.9 + petalIndex * 17.3) * 2 - 1;
+    const pJitter3 = hash1(seed * 15.7 + petalIndex * 8.1) * 2 - 1;
     const angle =
-      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.25;
+      (idxInTier / perTier) * Math.PI * 2 +
+      tierIdx * (Math.PI / perTier) +
+      seed * 0.25 +
+      pJitter1 * 0.06;
 
-    const budTilt = 0.08 + tierIdx * 0.14;
-    const openTilt = 0.68 + tierIdx * 0.34;
+    const budTilt = 0.05 + tierIdx * 0.1 + pJitter2 * 0.02;
+    const openTilt =
+      0.46 + tierIdx * 0.26 * (0.45 + 0.55 * bloom) + pJitter2 * 0.04 * bloom;
     const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
 
-    const baseWidth = THREE.MathUtils.lerp(0.28, 0.38, tierIdx);
-    const petalLength = THREE.MathUtils.lerp(1.26, 1.18, tierIdx);
-    // Slender tapering star-shaped stargazer blade
-    const widthProfile = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.85) * (1.0 - v * 0.12);
-    const edgeWave = Math.sin(v * Math.PI * 4.5 + petalIndex) * 0.032 * Math.abs(u) * Math.pow(v, 0.9);
+    const baseWidth =
+      THREE.MathUtils.lerp(0.2, 0.27, tierIdx) * (0.94 + pJitter3 * 0.08);
+    const petalLength =
+      THREE.MathUtils.lerp(0.86, 0.8, tierIdx) * (0.95 + pJitter2 * 0.07);
+    // Slender tapering star-shaped stargazer blade sized to keep every lily crisp and separate
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.84) * (1.0 - v * 0.12);
+    const edgeWave =
+      Math.sin(v * Math.PI * 4.5 + petalIndex) *
+      0.024 *
+      Math.abs(u) *
+      Math.pow(v, 0.9);
 
     const px = u * baseWidth * widthProfile;
     const pyLocal = petalLength * v;
 
-    // Prominent dramatic outward reflex curl and raised central keel
-    const reflex = Math.pow(v, 1.95) * (0.14 + 0.66 * bloom);
-    const keel = 0.06 * Math.exp(-u * u * 16.0) * (1.0 - v * 0.35);
-    const cupZ = 0.14 * u * u * (1.0 - v * 0.65);
-    const radialBase = 0.05 + tierIdx * 0.06;
+    // Graceful outward reflex curl and raised central keel
+    const reflex = Math.pow(v, 1.95) * (0.09 + 0.39 * bloom);
+    const keel = 0.048 * Math.exp(-u * u * 16.0) * (1.0 - v * 0.35);
+    const cupZ = 0.14 * u * u * (1.0 - v * 0.62);
+    const radialBase = 0.04 + tierIdx * 0.045;
 
     const zLocal = radialBase + reflex + keel - cupZ + edgeWave + surfaceOffset;
-    const yLocal = pyLocal - 0.08;
+    const yLocal = pyLocal - 0.06;
 
     const cosT = Math.cos(tilt);
     const sinT = Math.sin(tilt);
-    const yRot = yLocal * cosT - zLocal * sinT - 0.1;
+    const yRot = yLocal * cosT - zLocal * sinT - 0.09;
     const zRot = yLocal * sinT + zLocal * cosT;
 
     const cosA = Math.cos(angle);
@@ -170,30 +207,41 @@ function evaluatePetalPoint(
     const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
     const tierFrac = tiers > 1 ? tierIdx / (tiers - 1) : 0;
     const idxInTier = petalIndex % perTier;
+    const pJitter1 = hash1(seed * 39.3 + petalIndex * 14.3) * 2 - 1;
+    const pJitter2 = hash1(seed * 25.1 + petalIndex * 21.7) * 2 - 1;
+    const pJitter3 = hash1(seed * 11.9 + petalIndex * 6.7) * 2 - 1;
     const angle =
-      (idxInTier / perTier) * Math.PI * 2 + tierIdx * (Math.PI / perTier) + seed * 0.5;
+      (idxInTier / perTier) * Math.PI * 2 +
+      tierIdx * (Math.PI / perTier) +
+      seed * 0.5 +
+      pJitter1 * 0.06;
 
-    const budTilt = 0.25 + tierFrac * 0.22;
-    const openTilt = 0.88 + tierFrac * 0.52;
+    const budTilt = 0.18 + tierFrac * 0.18 + pJitter2 * 0.02;
+    const openTilt =
+      0.56 + tierFrac * 0.38 * (0.45 + 0.55 * bloom) + pJitter2 * 0.04 * bloom;
     const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
 
-    const baseWidth = THREE.MathUtils.lerp(0.42, 0.54, tierFrac);
-    const petalLength = THREE.MathUtils.lerp(0.84, 1.02, tierFrac);
-    // Broad dainty cherry blossom fan silhouette with iconic V-notch heart tip
+    const baseWidth =
+      THREE.MathUtils.lerp(0.28, 0.38, tierFrac) * (0.94 + pJitter3 * 0.08);
+    const petalLength =
+      THREE.MathUtils.lerp(0.56, 0.72, tierFrac) * (0.95 + pJitter2 * 0.06);
+    // Dainty cupped cherry blossom fan silhouette with crisp V-notch heart tip
     const widthProfile =
-      Math.pow(Math.sin(Math.min(1, v * 0.92) * Math.PI * 0.92), 0.6) * (0.28 + 0.82 * Math.pow(v, 0.48));
+      Math.pow(Math.sin(Math.min(1, v * 0.92) * Math.PI * 0.92), 0.62) *
+      (0.28 + 0.8 * Math.pow(v, 0.48));
     const notch = 0.16 * Math.exp(-Math.pow(u * 3.8, 2)) * Math.pow(v, 3.2);
 
     const px = u * baseWidth * widthProfile;
     const pyLocal = petalLength * (v - notch);
 
-    const cupZ = 0.16 * u * u * (0.35 + 0.65 * v);
-    const softBow = Math.sin(v * Math.PI) * 0.12 * bloom;
-    const flutter = 0.025 * Math.sin(u * 3.2 + petalIndex * 1.9) * Math.pow(v, 1.8) * bloom;
-    const radialBase = 0.045 + tierFrac * 0.09;
+    const cupZ = 0.17 * u * u * (0.35 + 0.65 * v);
+    const softBow = Math.sin(v * Math.PI) * 0.085 * bloom;
+    const flutter =
+      0.02 * Math.sin(u * 3.2 + petalIndex * 1.9) * Math.pow(v, 1.8) * bloom;
+    const radialBase = 0.035 + tierFrac * 0.062;
 
     const zLocal = radialBase + softBow - cupZ + flutter + surfaceOffset;
-    const yLocal = pyLocal - tierFrac * 0.06;
+    const yLocal = pyLocal - tierFrac * 0.045;
 
     const cosT = Math.cos(tilt);
     const sinT = Math.sin(tilt);
@@ -323,6 +371,12 @@ function evaluateSepalPoint(
 
 const _pClosed = new THREE.Vector3();
 const _pOpen = new THREE.Vector3();
+const _duPt = new THREE.Vector3();
+const _dvPt = new THREE.Vector3();
+const _edgeU = new THREE.Vector3();
+const _edgeV = new THREE.Vector3();
+const _nClosed = new THREE.Vector3();
+const _nOpen = new THREE.Vector3();
 const _cInner = new THREE.Color();
 const _cMid = new THREE.Color();
 const _cOuter = new THREE.Color();
@@ -330,10 +384,45 @@ const _cRim = new THREE.Color();
 const _cVelvet = new THREE.Color();
 const _tmpCol = new THREE.Color();
 
+/** Compute smooth analytic-style vertex normal on a parametric flower petal surface */
+function evaluatePetalNormal(
+  out: THREE.Vector3,
+  center: THREE.Vector3,
+  u: number,
+  v: number,
+  petalIndex: number,
+  petalCount: number,
+  bloom: number,
+  seed: number,
+  flowerStyle: FlowerStyleId,
+): void {
+  const eps = 0.02;
+  const u2 = Math.min(1, u + eps);
+  const u1 = Math.max(-1, u - eps);
+  const v2 = Math.min(1, v + eps);
+  const v1 = Math.max(0, v - eps);
+
+  evaluatePetalPoint(_duPt, u2, v, petalIndex, petalCount, bloom, seed, flowerStyle, 0);
+  evaluatePetalPoint(_edgeU, u1, v, petalIndex, petalCount, bloom, seed, flowerStyle, 0);
+  _duPt.sub(_edgeU);
+
+  evaluatePetalPoint(_dvPt, u, v2, petalIndex, petalCount, bloom, seed, flowerStyle, 0);
+  evaluatePetalPoint(_edgeV, u, v1, petalIndex, petalCount, bloom, seed, flowerStyle, 0);
+  _dvPt.sub(_edgeV);
+
+  out.crossVectors(_duPt, _dvPt);
+  if (out.lengthSq() < 1e-8) {
+    out.copy(center).normalize();
+    if (out.lengthSq() < 1e-6) out.set(0, 1, 0);
+  } else {
+    out.normalize();
+  }
+}
+
 export interface BuiltRose {
   group: THREE.Group;
   placement: RosePlacement;
-  occluderMat: THREE.ShaderMaterial;
+  occluderMat: THREE.MeshPhysicalMaterial;
   stippleMat: THREE.ShaderMaterial;
   rimGlowMat: THREE.ShaderMaterial;
   stemMat: THREE.ShaderMaterial;
@@ -349,8 +438,9 @@ export interface BuiltRose {
   dispose: () => void;
 }
 
-const OCCLUDER_VERT = /* glsl */ `
+const PETAL_MORPH_GLSL_COMMON = /* glsl */ `
   attribute vec3 aPosOpen;
+  attribute vec3 aNormOpen;
   attribute float aPetalT;
   attribute float aV;
   attribute vec2 aPetalUv;
@@ -358,109 +448,64 @@ const OCCLUDER_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uSeed;
   uniform float uFlowerAnim;
-  uniform vec3 uWindVec; // x = lateral lag, y = depth lag, z = gust strength [0..1]
+  uniform vec3 uWindVec;
   varying float vPetalT;
-  varying float vV;
-  varying vec2 vUv;
-  varying float vViewDist;
-
-  void main() {
-    float delay = (1.0 - aPetalT) * 0.18;
-    float waveSpeed = 1.48;
-    float flutterScale = 1.0;
-    if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
-      delay = aPetalT * 0.2;
-      waveSpeed = 0.96;
-      flutterScale = 0.85;
-    } else if (uFlowerAnim > 1.5 && uFlowerAnim < 2.5) {
-      delay = (1.0 - aPetalT) * 0.08;
-      waveSpeed = 1.15;
-      flutterScale = 0.92;
-    } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
-      delay = (1.0 - aPetalT) * 0.12;
-      waveSpeed = 1.65;
-      flutterScale = 1.24;
-    } else if (uFlowerAnim > 3.5) {
-      delay = aPetalT * 0.14;
-      waveSpeed = 2.05;
-      flutterScale = 1.38;
-    }
-
-    float localBloom = clamp((uBloom - delay) / max(0.72, 1.0 - delay), 0.0, 1.0);
-    localBloom = localBloom * localBloom * (3.0 - 2.0 * localBloom);
-
-    vec3 pos = mix(position, aPosOpen, localBloom);
-    float tipFlex = aV * aV;
-
-    // Distinct organic petal motion per flower species
-    if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
-      float breath = sin(uTime * 0.95 - aPetalT * 2.6 + uSeed) * 0.036 * tipFlex;
-      pos.y += breath;
-    } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
-      float spring = sin(uTime * 1.9 + aPetalT * 3.8 + uSeed * 1.4) * 0.032 * tipFlex;
-      pos.xz *= 1.0 + spring * 0.85;
-    } else if (uFlowerAnim > 3.5) {
-      float flutter = sin(uTime * 3.1 + pos.x * 3.0 + aPetalT * 6.0 + uSeed) * 0.022 * tipFlex;
-      pos.y += flutter;
-    }
-
-    float gustWave = sin(uTime * waveSpeed + uSeed * 2.1 + aPetalT * 4.2 + pos.x * 1.5);
-    float crossWave = cos(uTime * (waveSpeed * 0.74) + uSeed * 1.3 + pos.y * 1.7 - pos.z * 1.4);
-    float windAmp = (0.018 + 0.058 * uWindVec.z) * flutterScale;
-    pos.x += (gustWave * windAmp + uWindVec.x * 0.13 * flutterScale) * tipFlex;
-    pos.z += (crossWave * windAmp * 0.78 + uWindVec.y * 0.11 * flutterScale) * tipFlex;
-    pos.y += (sin(uTime * 1.85 + aPetalT * 5.0 + uSeed) * 0.01 * (0.4 + uWindVec.z) * flutterScale
-      - 0.022 * (abs(uWindVec.x) + abs(uWindVec.y))) * tipFlex;
-
-    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
-    vPetalT = aPetalT;
-    vV = aV;
-    vUv = aPetalUv;
-    vViewDist = length(mvPos.xyz);
-    gl_Position = projectionMatrix * mvPos;
-  }
+  varying float vPetalV;
+  varying vec2 vPetalUv;
 `;
 
-const OCCLUDER_FRAG = /* glsl */ `
-  uniform vec3 uVelvetColor;
-  uniform vec3 uInnerColor;
-  uniform vec3 uMidColor;
-  uniform vec3 uOuterColor;
-  uniform vec3 uRimColor;
-  uniform sampler2D uTextMap;
-  uniform float uOpacity;
-  uniform float uTextRevealOn;
-  varying float vPetalT;
-  varying float vV;
-  varying vec2 vUv;
-  varying float vViewDist;
-
-  void main() {
-    // Flip horizontal UV on petal backs so love quotes always read cleanly left-to-right!
-    vec2 sampleUv = vUv;
-    if (!gl_FrontFacing) {
-      sampleUv.x = 1.0 - sampleUv.x;
-    }
-
-    float shade = smoothstep(0.0, 0.92, vV) * (0.48 + 0.52 * vPetalT);
-    vec3 velvetCol = mix(uVelvetColor, uInnerColor * 0.62, shade);
-
-    // Subtle whisper visible at medium range, razor-sharp illuminated poetry up close!
-    float zoomReveal = smoothstep(7.2, 2.5, vViewDist);
-    float farHint = 0.08 + 0.92 * zoomReveal;
-    float textMask = texture2D(uTextMap, sampleUv).r * uTextRevealOn;
-
-    // Color the woven love letters with the rose's own glowing inner->mid->outer->pearl palette
-    vec3 textGrad = mix(uInnerColor * 1.25, uMidColor * 1.28, smoothstep(0.1, 0.58, vV));
-    textGrad = mix(textGrad, uOuterColor * 1.32, smoothstep(0.54, 0.94, vV));
-    textGrad = mix(textGrad, uRimColor * 1.2, smoothstep(0.75, 1.0, vV) * 0.68);
-
-    // Add extra luminous warmth when deeply zoomed in so the entire petal looks woven of love text
-    float boost = mix(0.45, 1.35, zoomReveal);
-    vec3 col = velvetCol + textGrad * textMask * farHint * boost;
-
-    gl_FragColor = vec4(col, uOpacity);
+const PETAL_MORPH_GLSL_CALC = /* glsl */ `
+  float delay = (1.0 - aPetalT) * 0.18;
+  float waveSpeed = 1.48;
+  float flutterScale = 1.0;
+  if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
+    delay = aPetalT * 0.2;
+    waveSpeed = 0.96;
+    flutterScale = 0.85;
+  } else if (uFlowerAnim > 1.5 && uFlowerAnim < 2.5) {
+    delay = (1.0 - aPetalT) * 0.08;
+    waveSpeed = 1.15;
+    flutterScale = 0.92;
+  } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
+    delay = (1.0 - aPetalT) * 0.12;
+    waveSpeed = 1.65;
+    flutterScale = 1.24;
+  } else if (uFlowerAnim > 3.5) {
+    delay = aPetalT * 0.14;
+    waveSpeed = 2.05;
+    flutterScale = 1.38;
   }
+  float localBloom = clamp((uBloom - delay) / max(0.72, 1.0 - delay), 0.0, 1.0);
+  localBloom = localBloom * localBloom * (3.0 - 2.0 * localBloom);
+`;
+
+const PETAL_VERTEX_DISPLACE_GLSL = /* glsl */ `
+  vec3 morphedPos = mix(transformed, aPosOpen, localBloom);
+  float tipFlex = aV * aV;
+
+  if (uFlowerAnim > 0.5 && uFlowerAnim < 1.5) {
+    float breath = sin(uTime * 0.95 - aPetalT * 2.6 + uSeed) * 0.036 * tipFlex;
+    morphedPos.y += breath;
+  } else if (uFlowerAnim > 2.5 && uFlowerAnim < 3.5) {
+    float spring = sin(uTime * 1.9 + aPetalT * 3.8 + uSeed * 1.4) * 0.032 * tipFlex;
+    morphedPos.xz *= 1.0 + spring * 0.85;
+  } else if (uFlowerAnim > 3.5) {
+    float flutter = sin(uTime * 3.1 + morphedPos.x * 3.0 + aPetalT * 6.0 + uSeed) * 0.022 * tipFlex;
+    morphedPos.y += flutter;
+  }
+
+  float gustWave = sin(uTime * waveSpeed + uSeed * 2.1 + aPetalT * 4.2 + morphedPos.x * 1.5);
+  float crossWave = cos(uTime * (waveSpeed * 0.74) + uSeed * 1.3 + morphedPos.y * 1.7 - morphedPos.z * 1.4);
+  float windAmp = (0.018 + 0.058 * uWindVec.z) * flutterScale;
+  morphedPos.x += (gustWave * windAmp + uWindVec.x * 0.13 * flutterScale) * tipFlex;
+  morphedPos.z += (crossWave * windAmp * 0.78 + uWindVec.y * 0.11 * flutterScale) * tipFlex;
+  morphedPos.y += (sin(uTime * 1.85 + aPetalT * 5.0 + uSeed) * 0.01 * (0.4 + uWindVec.z) * flutterScale
+    - 0.022 * (abs(uWindVec.x) + abs(uWindVec.y))) * tipFlex;
+
+  transformed = morphedPos;
+  vPetalT = aPetalT;
+  vPetalV = aV;
+  vPetalUv = aPetalUv;
 `;
 
 const STIPPLE_VERT = /* glsl */ `
@@ -642,61 +687,6 @@ const STEM_FRAG = /* glsl */ `
   }
 `;
 
-const LEAF_VERT = /* glsl */ `
-  attribute vec2 aLeafUv;
-  attribute float aGrowth;
-  attribute float aSeed;
-
-  uniform float uAppear;
-  uniform float uTime;
-  uniform vec3 uWindVec;
-
-  varying vec2 vLeafUv;
-  varying float vVis;
-
-  void main() {
-    float vis = smoothstep(aGrowth - 0.14, aGrowth + 0.08, uAppear);
-    vec3 pos = position;
-    float tipFlex = aLeafUv.y * aLeafUv.y;
-    float heightFlex = smoothstep(-2.0, 2.2, pos.y);
-    float flex = max(heightFlex * 0.45, tipFlex * 0.95);
-    float wave = sin(uTime * 1.38 + aSeed * 3.1 + aLeafUv.y * 3.4) * (0.02 + 0.055 * uWindVec.z);
-    float crossWave = cos(uTime * 1.04 + aSeed * 1.9 + aLeafUv.x * 2.8) * (0.012 + 0.03 * uWindVec.z);
-    pos.x += (wave + uWindVec.x * 0.11) * flex;
-    pos.z += (crossWave + uWindVec.y * 0.09) * flex;
-    pos.y += sin(uTime * 1.7 + aSeed * 4.2 + aLeafUv.y * 2.0) * 0.014 * tipFlex;
-
-    vLeafUv = aLeafUv;
-    vVis = vis;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-  }
-`;
-
-const LEAF_FRAG = /* glsl */ `
-  uniform vec3 uDarkColor;
-  uniform vec3 uMidColor;
-  uniform vec3 uHighlightColor;
-  uniform float uOpacity;
-
-  varying vec2 vLeafUv;
-  varying float vVis;
-
-  void main() {
-    if (vVis <= 0.02) discard;
-    float u = vLeafUv.x; // [-1..1]
-    float v = vLeafUv.y; // [0..1]
-    float absU = abs(u);
-
-    // Subtle botanical midrib + diagonal chevron veins
-    float midrib = exp(-absU * 18.0) * (1.0 - v * 0.3);
-    float chevron = pow(max(0.0, sin((v - absU * 0.52) * 34.0)), 6.0) * (1.0 - absU * 0.55) * smoothstep(0.05, 0.25, v);
-    float edgeGlow = smoothstep(0.74, 1.0, absU);
-
-    vec3 col = mix(uDarkColor, uMidColor, smoothstep(0.0, 0.9, v) * 0.85 + 0.15);
-    col = mix(col, uHighlightColor * 0.92, clamp(midrib * 0.7 + chevron * 0.38 + edgeGlow * 0.45, 0.0, 1.0));
-    gl_FragColor = vec4(col, vVis * uOpacity);
-  }
-`;
 
 function evaluateLeafBladePoint(
   out: THREE.Vector3,
@@ -759,12 +749,13 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Build a single composite 3D stippled particle flower (Rose, Lotus, Tulip, Lily, or Sakura) + stem + leaves */
+/** Build a single composite 3D PBR + stippled particle flower (Rose, Lotus, Tulip, Lily, or Sakura) + stem + leaves */
 export function buildRose(
   placement: RosePlacement,
   palette: BouquetPalette,
   pixelRatio: number,
   petalTextTexture: THREE.Texture,
+  pbrTextures: BotanicalPbrTextures,
   flowerStyle: FlowerStyleId = 'rose',
 ): BuiltRose {
   const group = new THREE.Group();
@@ -801,13 +792,16 @@ export function buildRose(
   const seed = placement.seed;
 
   // ------------------------------------------------------------------
-  // 1. Dark Velvet + Woven Love-Quotes Petal Mesh (gives 3D depth & close-up poetry!)
+  // 1. Procedural PBR Velvet + Dewy Clearcoat + Emissive Woven Poetry Petals
   // ------------------------------------------------------------------
-  const uSegs = placement.isHero ? 12 : 9;
-  const vSegs = placement.isHero ? 10 : 8;
+  const uSegs = placement.isHero ? 16 : 12;
+  const vSegs = placement.isHero ? 13 : 10;
 
   const occClosed: number[] = [];
   const occOpen: number[] = [];
+  const occNormClosed: number[] = [];
+  const occNormOpen: number[] = [];
+  const occBaseUv: number[] = [];
   const occPetalT: number[] = [];
   const occV: number[] = [];
   const occUv: number[] = [];
@@ -824,12 +818,16 @@ export function buildRose(
       for (let iu = 0; iu <= uSegs; iu++) {
         const uNorm = iu / uSegs;
         const u = uNorm * 2 - 1;
-        // Center the occluder right between front/back stipple layers so both faces sparkle cleanly
         evaluatePetalPoint(_pClosed, u, v, p, petalCount, 0.0, seed, flowerStyle, 0.0);
         evaluatePetalPoint(_pOpen, u, v, p, petalCount, maxOpen, seed, flowerStyle, 0.0);
+        evaluatePetalNormal(_nClosed, _pClosed, u, v, p, petalCount, 0.0, seed, flowerStyle);
+        evaluatePetalNormal(_nOpen, _pOpen, u, v, p, petalCount, maxOpen, seed, flowerStyle);
 
         occClosed.push(_pClosed.x, _pClosed.y, _pClosed.z);
         occOpen.push(_pOpen.x, _pOpen.y, _pOpen.z);
+        occNormClosed.push(_nClosed.x, _nClosed.y, _nClosed.z);
+        occNormOpen.push(_nOpen.x, _nOpen.y, _nOpen.z);
+        occBaseUv.push(uNorm, v);
         occPetalT.push(petalT);
         occV.push(v);
         occUv.push(uNorm * 1.65 + uvOffsetX, v * 1.35 + uvOffsetY);
@@ -850,30 +848,45 @@ export function buildRose(
 
   const occGeo = new THREE.BufferGeometry();
   occGeo.setAttribute('position', new THREE.Float32BufferAttribute(occClosed, 3));
+  occGeo.setAttribute('normal', new THREE.Float32BufferAttribute(occNormClosed, 3));
+  occGeo.setAttribute('uv', new THREE.Float32BufferAttribute(occBaseUv, 2));
   occGeo.setAttribute('aPosOpen', new THREE.Float32BufferAttribute(occOpen, 3));
+  occGeo.setAttribute('aNormOpen', new THREE.Float32BufferAttribute(occNormOpen, 3));
   occGeo.setAttribute('aPetalT', new THREE.Float32BufferAttribute(occPetalT, 1));
   occGeo.setAttribute('aV', new THREE.Float32BufferAttribute(occV, 1));
   occGeo.setAttribute('aPetalUv', new THREE.Float32BufferAttribute(occUv, 2));
   occGeo.setIndex(occIndices);
 
-  const occluderMat = new THREE.ShaderMaterial({
-    vertexShader: OCCLUDER_VERT,
-    fragmentShader: OCCLUDER_FRAG,
-    uniforms: {
-      uBloom: { value: 0 },
-      uTime: { value: 0 },
-      uSeed: { value: seed },
-      uFlowerAnim: { value: animCode },
-      uWindVec: { value: new THREE.Vector3(0, 0, 0) },
-      uVelvetColor: { value: _cVelvet.clone() },
-      uInnerColor: { value: _cInner.clone() },
-      uMidColor: { value: _cMid.clone() },
-      uOuterColor: { value: _cOuter.clone() },
-      uRimColor: { value: _cRim.clone() },
-      uTextMap: { value: petalTextTexture },
-      uTextRevealOn: { value: 1.0 },
-      uOpacity: { value: 1 },
-    },
+  const petalUniforms = {
+    uBloom: { value: 0 },
+    uTime: { value: 0 },
+    uSeed: { value: seed },
+    uFlowerAnim: { value: animCode },
+    uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+    uVelvetColor: { value: _cVelvet.clone() },
+    uInnerColor: { value: _cInner.clone() },
+    uMidColor: { value: _cMid.clone() },
+    uOuterColor: { value: _cOuter.clone() },
+    uRimColor: { value: _cRim.clone() },
+    uTextMap: { value: petalTextTexture },
+    uTextRevealOn: { value: 1.0 },
+  };
+
+  const occluderMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 1.0,
+    roughnessMap: pbrTextures.petalRoughnessMap,
+    metalness: 0.0,
+    sheen: 0.95,
+    sheenRoughness: 0.44,
+    sheenColor: _cOuter.clone(),
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.36,
+    normalMap: pbrTextures.petalNormalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    emissive: _cOuter.clone(),
+    emissiveMap: pbrTextures.petalEmissiveMap,
+    emissiveIntensity: 0.36,
     side: THREE.DoubleSide,
     depthWrite: true,
     depthTest: true,
@@ -883,7 +896,84 @@ export function buildRose(
     polygonOffsetUnits: 1,
   });
 
+  occluderMat.customProgramCacheKey = () => 'rose-petal-pbr-v1';
+  occluderMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, petalUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${PETAL_MORPH_GLSL_COMMON}`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>\n${PETAL_MORPH_GLSL_CALC}\nobjectNormal = normalize(mix(objectNormal, aNormOpen, localBloom));`,
+      )
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${PETAL_VERTEX_DISPLACE_GLSL}`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uVelvetColor;
+        uniform vec3 uInnerColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uOuterColor;
+        uniform vec3 uRimColor;
+        uniform sampler2D uTextMap;
+        uniform float uTextRevealOn;
+        varying float vPetalT;
+        varying float vPetalV;
+        varying vec2 vPetalUv;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float petalShade = smoothstep(0.0, 0.94, vPetalV) * (0.46 + 0.54 * vPetalT);
+        vec3 basePetal = mix(uVelvetColor, uInnerColor, smoothstep(0.02, 0.48, vPetalV));
+        basePetal = mix(basePetal, uMidColor, smoothstep(0.32, 0.78, vPetalV) * (0.55 + 0.45 * vPetalT));
+        basePetal = mix(basePetal, uOuterColor, smoothstep(0.7, 0.98, vPetalV) * 0.85);
+        basePetal = mix(uVelvetColor * 0.72, basePetal, 0.35 + 0.65 * petalShade);
+        diffuseColor.rgb = basePetal;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        vec2 poetryUv = vPetalUv;
+        if (!gl_FrontFacing) {
+          poetryUv.x = 1.0 - poetryUv.x;
+        }
+        float vDist = length(vViewPosition);
+        float zoomReveal = smoothstep(7.2, 2.5, vDist);
+        float farHint = 0.08 + 0.92 * zoomReveal;
+        float textMask = texture2D(uTextMap, poetryUv).r * uTextRevealOn;
+        vec3 textGrad = mix(uInnerColor * 1.2, uMidColor * 1.25, smoothstep(0.1, 0.58, vPetalV));
+        textGrad = mix(textGrad, uOuterColor * 1.3, smoothstep(0.54, 0.94, vPetalV));
+        textGrad = mix(textGrad, uRimColor * 1.25, smoothstep(0.75, 1.0, vPetalV) * 0.72);
+        float poetryBoost = mix(0.42, 1.28, zoomReveal);
+        float rimLipEm = smoothstep(0.84, 1.0, vPetalV) * 0.28;
+        totalEmissiveRadiance = totalEmissiveRadiance * (0.45 + 0.55 * vPetalT)
+          + uRimColor * rimLipEm
+          + textGrad * textMask * farHint * poetryBoost;`,
+      );
+  };
+
+  // Matching depth material so soft PCF shadows follow every blooming/swaying petal in real time
+  const petalDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    side: THREE.DoubleSide,
+  });
+  petalDepthMat.customProgramCacheKey = () => 'rose-petal-depth-v1';
+  petalDepthMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, petalUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${PETAL_MORPH_GLSL_COMMON}`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\n${PETAL_MORPH_GLSL_CALC}\n${PETAL_VERTEX_DISPLACE_GLSL}`,
+      );
+  };
+
   const occMesh = new THREE.Mesh(occGeo, occluderMat);
+  occMesh.customDepthMaterial = petalDepthMat;
+  occMesh.castShadow = true;
+  occMesh.receiveShadow = true;
   occMesh.renderOrder = 1;
   headGroup.add(occMesh);
 
@@ -1092,11 +1182,11 @@ export function buildRose(
       const count = placement.isHero ? 140 : 88;
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + hash1(seed + i) * 0.3;
-        const r = 0.08 + hash1(seed + i * 3.1) * 0.19;
-        const h = 0.16 + Math.cos(r * 5.0) * 0.08 + hash1(seed + i * 7.2) * 0.14;
+        const r = 0.055 + hash1(seed + i * 3.1) * 0.135;
+        const h = 0.11 + Math.cos(r * 6.4) * 0.055 + hash1(seed + i * 7.2) * 0.095;
         stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
         stGrowth.push(0.25 + hash1(i * 1.9) * 0.35);
-        stSize.push(0.055 + hash1(i * 4.3) * 0.042);
+        stSize.push(0.046 + hash1(i * 4.3) * 0.034);
         stSeed.push(hash1(i * 9.1));
         const sh = 0.72 + hash1(i * 2.7) * 0.28;
         stShade.push(sh);
@@ -1110,12 +1200,12 @@ export function buildRose(
         const segs = 14;
         for (let k = 0; k < segs; k++) {
           const t = k / (segs - 1);
-          const r = 0.04 + Math.pow(t, 1.35) * 0.36;
-          const h = 0.06 + t * 0.86 - Math.pow(t, 3.0) * 0.18;
+          const r = 0.03 + Math.pow(t, 1.35) * 0.26;
+          const h = 0.05 + t * 0.62 - Math.pow(t, 3.0) * 0.14;
           const isAnther = k >= segs - 2;
           stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
           stGrowth.push(t * 0.55);
-          stSize.push(isAnther ? 0.115 : 0.042);
+          stSize.push(isAnther ? 0.094 : 0.036);
           stSeed.push(hash1(s * 17 + k));
           const sh = isAnther ? 1.0 : 0.45 + t * 0.4;
           stShade.push(sh);
@@ -1128,15 +1218,15 @@ export function buildRose(
       const filaments = placement.isHero ? 26 : 18;
       for (let f = 0; f < filaments; f++) {
         const a = (f / filaments) * Math.PI * 2 + hash1(seed + f) * 0.25;
-        const tilt = 0.32 + hash1(f * 3.7) * 0.42;
+        const tilt = 0.3 + hash1(f * 3.7) * 0.38;
         for (let k = 0; k < 5; k++) {
           const t = k / 4;
-          const r = 0.03 + t * Math.sin(tilt) * 0.34;
-          const h = 0.05 + t * Math.cos(tilt) * 0.34;
+          const r = 0.025 + t * Math.sin(tilt) * 0.24;
+          const h = 0.04 + t * Math.cos(tilt) * 0.24;
           const isTip = k === 4;
           stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
           stGrowth.push(0.18 + t * 0.35);
-          stSize.push(isTip ? 0.088 : 0.034);
+          stSize.push(isTip ? 0.072 : 0.029);
           stSeed.push(hash1(f * 13 + k));
           const sh = isTip ? 1.0 : 0.55;
           stShade.push(sh);
@@ -1259,6 +1349,104 @@ export function buildRose(
     stemColor.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
   }
 
+  // Solid procedural PBR botanical stem tube + LatheGeometry calyx bulb + 3D sepals
+  const stemSolidMat = new THREE.MeshStandardMaterial({
+    color: stemMid.clone(),
+    roughness: 1.0,
+    roughnessMap: pbrTextures.leafRoughnessMap,
+    metalness: 0.03,
+    normalMap: pbrTextures.leafNormalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    emissive: stemDark.clone(),
+    emissiveIntensity: 0.28,
+  });
+
+  const stemTubeGeo = new THREE.TubeGeometry(curve, 24, placement.isHero ? 0.056 : 0.044, 8, false);
+  // Subtle organic taper from sturdy flower neck toward slender bottom stem
+  const tubePos = stemTubeGeo.getAttribute('position') as THREE.BufferAttribute;
+  const centerPt = new THREE.Vector3();
+  const radialVec = new THREE.Vector3();
+  for (let vi = 0; vi < tubePos.count; vi++) {
+    const ringIdx = Math.floor(vi / 9);
+    const tCurve = Math.min(1, ringIdx / 24);
+    curve.getPointAt(tCurve, centerPt);
+    radialVec.fromBufferAttribute(tubePos, vi).sub(centerPt);
+    const taper = THREE.MathUtils.lerp(1.12, 0.62, tCurve);
+    tubePos.setXYZ(
+      vi,
+      centerPt.x + radialVec.x * taper,
+      centerPt.y + radialVec.y * taper,
+      centerPt.z + radialVec.z * taper,
+    );
+  }
+  tubePos.needsUpdate = true;
+  stemTubeGeo.computeVertexNormals();
+  const stemTubeMesh = new THREE.Mesh(stemTubeGeo, stemSolidMat);
+  stemTubeMesh.castShadow = true;
+  stemTubeMesh.receiveShadow = true;
+  stemTubeMesh.renderOrder = 0;
+  group.add(stemTubeMesh);
+
+  // Sculpted botanical receptacle calyx bulb sealing the flower base
+  const calyxProfile = [
+    new THREE.Vector2(0.038, -0.34),
+    new THREE.Vector2(0.068, -0.26),
+    new THREE.Vector2(0.165, -0.17),
+    new THREE.Vector2(0.245, -0.09),
+    new THREE.Vector2(0.21, -0.04),
+  ];
+  const calyxGeo = new THREE.LatheGeometry(calyxProfile, 14);
+  calyxGeo.computeVertexNormals();
+  const calyxMesh = new THREE.Mesh(calyxGeo, stemSolidMat);
+  calyxMesh.castShadow = true;
+  calyxMesh.receiveShadow = true;
+  calyxMesh.renderOrder = 0;
+  headGroup.add(calyxMesh);
+
+  // 5 sculpted curved 3D solid sepal blades cupping beneath the outer petals
+  const sepalSolidPos: number[] = [];
+  const sepalSolidUv: number[] = [];
+  const sepalSolidIdx: number[] = [];
+  let sepCursor = 0;
+  const _sepPt = new THREE.Vector3();
+  const sepUSegs = 4;
+  const sepVSegs = 6;
+  for (let sep = 0; sep < 5; sep++) {
+    for (let iv = 0; iv <= sepVSegs; iv++) {
+      const v = iv / sepVSegs;
+      for (let iu = 0; iu <= sepUSegs; iu++) {
+        const uNorm = iu / sepUSegs;
+        const u = uNorm * 2 - 1;
+        evaluateSepalPoint(_sepPt, u, v, sep, maxOpen * 0.85, seed);
+        sepalSolidPos.push(_sepPt.x, _sepPt.y, _sepPt.z);
+        sepalSolidUv.push(uNorm, v);
+      }
+    }
+    const row = sepUSegs + 1;
+    for (let iv = 0; iv < sepVSegs; iv++) {
+      for (let iu = 0; iu < sepUSegs; iu++) {
+        const a = sepCursor + iv * row + iu;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        sepalSolidIdx.push(a, b, d, a, d, c);
+      }
+    }
+    sepCursor += (sepVSegs + 1) * row;
+  }
+  const sepalSolidGeo = new THREE.BufferGeometry();
+  sepalSolidGeo.setAttribute('position', new THREE.Float32BufferAttribute(sepalSolidPos, 3));
+  sepalSolidGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sepalSolidUv, 2));
+  sepalSolidGeo.setIndex(sepalSolidIdx);
+  sepalSolidGeo.computeVertexNormals();
+  const sepalSolidMat = stemSolidMat.clone();
+  sepalSolidMat.side = THREE.DoubleSide;
+  const sepalSolidMesh = new THREE.Mesh(sepalSolidGeo, sepalSolidMat);
+  sepalSolidMesh.castShadow = true;
+  sepalSolidMesh.receiveShadow = true;
+  sepalSolidMesh.renderOrder = 1;
+  headGroup.add(sepalSolidMesh);
+
   // Sepal calyx dots wrapping under the rose head
   const sepalLocal = new THREE.Vector3();
   for (let sep = 0; sep < 5; sep++) {
@@ -1367,16 +1555,16 @@ export function buildRose(
     const baseLen =
       flowerStyle === 'tulip'
         ? placement.isHero
-          ? 1.75
-          : 1.48
+          ? 1.42
+          : 1.2
         : flowerStyle === 'lily'
           ? placement.isHero
-            ? 1.5
-            : 1.25
+            ? 1.26
+            : 1.04
           : flowerStyle === 'lotus'
             ? placement.isHero
-              ? 1.22
-              : 1.05
+              ? 1.08
+              : 0.92
             : placement.isHero
               ? 1.12
               : 0.92;
@@ -1463,34 +1651,118 @@ export function buildRose(
   }
 
   let leafGeo: THREE.BufferGeometry | null = null;
-  let leafMat: THREE.ShaderMaterial | null = null;
+  let leafMat: THREE.MeshPhysicalMaterial | null = null;
+  let leafMesh: THREE.Mesh | null = null;
+  const leafUniforms = {
+    uAppear: { value: placement.isHero ? 1 : 0 },
+    uTime: { value: 0 },
+    uWindVec: { value: new THREE.Vector3(0, 0, 0) },
+    uDarkColor: { value: stemDark.clone() },
+    uMidColor: { value: stemMid.clone() },
+    uHighlightColor: { value: stemHi.clone() },
+  };
   if (leafPos.length > 0) {
+    const leafBaseUv: number[] = [];
+    for (let i = 0; i < leafUv.length; i += 2) {
+      leafBaseUv.push((leafUv[i] + 1) * 0.5, leafUv[i + 1]);
+    }
     leafGeo = new THREE.BufferGeometry();
     leafGeo.setAttribute('position', new THREE.Float32BufferAttribute(leafPos, 3));
+    leafGeo.setAttribute('uv', new THREE.Float32BufferAttribute(leafBaseUv, 2));
     leafGeo.setAttribute('aLeafUv', new THREE.Float32BufferAttribute(leafUv, 2));
     leafGeo.setAttribute('aGrowth', new THREE.Float32BufferAttribute(leafGrowth, 1));
     leafGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(leafSeedArr, 1));
     leafGeo.setIndex(leafIndices);
+    leafGeo.computeVertexNormals();
 
-    leafMat = new THREE.ShaderMaterial({
-      vertexShader: LEAF_VERT,
-      fragmentShader: LEAF_FRAG,
-      uniforms: {
-        uAppear: { value: placement.isHero ? 1 : 0 },
-        uTime: { value: 0 },
-        uWindVec: { value: new THREE.Vector3(0, 0, 0) },
-        uDarkColor: { value: stemDark.clone() },
-        uMidColor: { value: stemMid.clone() },
-        uHighlightColor: { value: stemHi.clone() },
-        uOpacity: { value: 0.9 },
-      },
+    leafMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 1.0,
+      roughnessMap: pbrTextures.leafRoughnessMap,
+      metalness: 0.02,
+      sheen: 0.4,
+      sheenRoughness: 0.5,
+      sheenColor: stemHi.clone(),
+      clearcoat: 0.34,
+      clearcoatRoughness: 0.32,
+      normalMap: pbrTextures.leafNormalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      emissive: stemMid.clone(),
+      emissiveIntensity: 0.16,
       side: THREE.DoubleSide,
-      transparent: true,
       depthWrite: true,
       depthTest: true,
+      transparent: false,
     });
 
-    const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+    leafMat.customProgramCacheKey = () => 'rose-leaf-pbr-v1';
+    leafMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, leafUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          attribute vec2 aLeafUv;
+          attribute float aGrowth;
+          attribute float aSeed;
+          uniform float uAppear;
+          uniform float uTime;
+          uniform vec3 uWindVec;
+          varying vec2 vLeafUv;
+          varying float vLeafVis;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float vis = smoothstep(aGrowth - 0.14, aGrowth + 0.08, uAppear);
+          float tipFlex = aLeafUv.y * aLeafUv.y;
+          float heightFlex = smoothstep(-2.0, 2.2, transformed.y);
+          float flex = max(heightFlex * 0.45, tipFlex * 0.95);
+          float wave = sin(uTime * 1.38 + aSeed * 3.1 + aLeafUv.y * 3.4) * (0.02 + 0.055 * uWindVec.z);
+          float crossWave = cos(uTime * 1.04 + aSeed * 1.9 + aLeafUv.x * 2.8) * (0.012 + 0.03 * uWindVec.z);
+          transformed.x += (wave + uWindVec.x * 0.11) * flex;
+          transformed.z += (crossWave + uWindVec.y * 0.09) * flex;
+          transformed.y += sin(uTime * 1.7 + aSeed * 4.2 + aLeafUv.y * 2.0) * 0.014 * tipFlex;
+          vLeafUv = aLeafUv;
+          vLeafVis = vis;`,
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform vec3 uDarkColor;
+          uniform vec3 uMidColor;
+          uniform vec3 uHighlightColor;
+          varying vec2 vLeafUv;
+          varying float vLeafVis;`,
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          if (vLeafVis <= 0.02) discard;
+          float lu = vLeafUv.x;
+          float lv = vLeafUv.y;
+          float absU = abs(lu);
+          float midrib = exp(-absU * 18.0) * (1.0 - lv * 0.3);
+          float chevron = pow(max(0.0, sin((lv - absU * 0.52) * 34.0)), 6.0) * (1.0 - absU * 0.55) * smoothstep(0.05, 0.25, lv);
+          float edgeGlow = smoothstep(0.74, 1.0, absU);
+          vec3 lCol = mix(uDarkColor, uMidColor, smoothstep(0.0, 0.9, lv) * 0.85 + 0.15);
+          lCol = mix(lCol, uHighlightColor * 0.92, clamp(midrib * 0.65 + chevron * 0.36 + edgeGlow * 0.42, 0.0, 1.0));
+          diffuseColor.rgb = lCol;`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          float eMidrib = exp(-abs(vLeafUv.x) * 18.0) * (1.0 - vLeafUv.y * 0.35);
+          float eEdge = smoothstep(0.8, 1.0, abs(vLeafUv.x)) * 0.45;
+          totalEmissiveRadiance += uHighlightColor * (eMidrib * 0.24 + eEdge * 0.2);`,
+        );
+    };
+
+    leafMesh = new THREE.Mesh(leafGeo, leafMat);
+    leafMesh.castShadow = true;
+    leafMesh.receiveShadow = true;
     leafMesh.renderOrder = 1;
     group.add(leafMesh);
   }
@@ -1525,18 +1797,20 @@ export function buildRose(
 
   const setTextEnabled = (enabled: boolean) => {
     const val = enabled ? 1.0 : 0.0;
-    occluderMat.uniforms.uTextRevealOn.value = val;
+    petalUniforms.uTextRevealOn.value = val;
     stippleMat.uniforms.uTextRevealOn.value = val;
     rimGlowMat.uniforms.uTextRevealOn.value = val;
   };
 
   const updatePalette = (nextPalette: BouquetPalette) => {
     const nc = nextPalette.roses[placement.colorKey];
-    occluderMat.uniforms.uVelvetColor.value.set(nc.velvet);
-    occluderMat.uniforms.uInnerColor.value.set(nc.inner);
-    occluderMat.uniforms.uMidColor.value.set(nc.mid);
-    occluderMat.uniforms.uOuterColor.value.set(nc.outer);
-    occluderMat.uniforms.uRimColor.value.set(nc.rim);
+    petalUniforms.uVelvetColor.value.set(nc.velvet);
+    petalUniforms.uInnerColor.value.set(nc.inner);
+    petalUniforms.uMidColor.value.set(nc.mid);
+    petalUniforms.uOuterColor.value.set(nc.outer);
+    petalUniforms.uRimColor.value.set(nc.rim);
+    occluderMat.sheenColor.set(nc.outer);
+    occluderMat.emissive.set(nc.outer);
 
     for (const mat of [stippleMat, rimGlowMat]) {
       mat.uniforms.uVelvetColor.value.set(nc.velvet);
@@ -1546,10 +1820,15 @@ export function buildRose(
       mat.uniforms.uRimColor.value.set(nc.rim);
     }
 
-    // Recolor stems
+    // Recolor stems & calyx & sepals
     const nd = new THREE.Color(nextPalette.stem.dark);
     const nm = new THREE.Color(nextPalette.stem.mid);
     const nh = new THREE.Color(nextPalette.stem.highlight);
+    stemSolidMat.color.copy(nm);
+    stemSolidMat.emissive.copy(nd);
+    sepalSolidMat.color.copy(nm);
+    sepalSolidMat.emissive.copy(nd);
+
     const colAttr = stemGeo.getAttribute('aBaseColor') as THREE.BufferAttribute;
     const shadeAttr = stemGeo.getAttribute('aShade') as THREE.BufferAttribute;
     for (let i = 0; i < colAttr.count; i++) {
@@ -1560,9 +1839,11 @@ export function buildRose(
     colAttr.needsUpdate = true;
 
     if (leafMat) {
-      leafMat.uniforms.uDarkColor.value.set(nextPalette.stem.dark);
-      leafMat.uniforms.uMidColor.value.set(nextPalette.stem.mid);
-      leafMat.uniforms.uHighlightColor.value.set(nextPalette.stem.highlight);
+      leafUniforms.uDarkColor.value.set(nextPalette.stem.dark);
+      leafUniforms.uMidColor.value.set(nextPalette.stem.mid);
+      leafUniforms.uHighlightColor.value.set(nextPalette.stem.highlight);
+      leafMat.sheenColor.set(nextPalette.stem.highlight);
+      leafMat.emissive.set(nextPalette.stem.mid);
     }
 
     if (stamenGeo) {
@@ -1598,6 +1879,11 @@ export function buildRose(
       : placement.scale * THREE.MathUtils.lerp(0.22, 1.0, appear);
     headGroup.scale.setScalar(headScale);
 
+    stemTubeMesh.visible = placement.isHero || appear > 0.28;
+    if (leafMesh) {
+      leafMesh.visible = placement.isHero || appear > 0.35;
+    }
+
     // Subtle organic breathing sway + gentle wind nod/twist inertia tuned per flower species
     const swayFreq =
       flowerStyle === 'sakura' ? 1.25 : flowerStyle === 'lily' ? 1.05 : flowerStyle === 'lotus' ? 0.65 : 0.85;
@@ -1613,10 +1899,9 @@ export function buildRose(
       placement.rotation[2] + sway + windRoll,
     );
 
-    occluderMat.uniforms.uBloom.value = bloom;
-    occluderMat.uniforms.uTime.value = elapsed;
-    occluderMat.uniforms.uOpacity.value = appear;
-    occluderMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
+    petalUniforms.uBloom.value = bloom;
+    petalUniforms.uTime.value = elapsed;
+    petalUniforms.uWindVec.value.set(windX, windZ, windStrength);
 
     stippleMat.uniforms.uBloom.value = bloom;
     stippleMat.uniforms.uTime.value = elapsed;
@@ -1633,12 +1918,9 @@ export function buildRose(
     stemMat.uniforms.uOpacity.value = placement.isHero ? 1.0 : Math.min(1.0, appear * 1.25);
     stemMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
 
-    if (leafMat) {
-      leafMat.uniforms.uAppear.value = placement.isHero ? 1.0 : appear;
-      leafMat.uniforms.uTime.value = elapsed;
-      leafMat.uniforms.uOpacity.value = placement.isHero ? 0.9 : Math.min(0.9, appear * 1.15);
-      leafMat.uniforms.uWindVec.value.set(windX, windZ, windStrength);
-    }
+    leafUniforms.uAppear.value = placement.isHero ? 1.0 : appear;
+    leafUniforms.uTime.value = elapsed;
+    leafUniforms.uWindVec.value.set(windX, windZ, windStrength);
 
     if (stamenMat) {
       stamenMat.uniforms.uAppear.value = placement.isHero ? bloom : bloom * appear;
@@ -1653,7 +1935,13 @@ export function buildRose(
     bodyGeo.dispose();
     rimGeo.dispose();
     stemGeo.dispose();
+    stemTubeGeo.dispose();
+    calyxGeo.dispose();
+    sepalSolidGeo.dispose();
     occluderMat.dispose();
+    petalDepthMat.dispose();
+    stemSolidMat.dispose();
+    sepalSolidMat.dispose();
     stippleMat.dispose();
     rimGlowMat.dispose();
     stemMat.dispose();

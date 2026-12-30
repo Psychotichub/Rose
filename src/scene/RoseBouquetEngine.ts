@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {
   buildAccentFlowers,
   buildAtmosphere,
@@ -11,7 +17,8 @@ import {
 } from './bouquetExtras';
 import { buildGalaxyBackdrop, GalaxyBackdropSystem } from './galaxyBackdrop';
 import { buildLoveTextLayer, LoveTextSystem } from './loveTextLayer';
-import { BOUQUET_PALETTES, getPlacementsForFlower } from './palettes';
+import { BOUQUET_PALETTES, getPlacementsForFlower, RIBBON_WAIST_Y } from './palettes';
+import { BotanicalPbrTextures, getBotanicalPbrTextures } from './petalPbrTextures';
 import { getPetalTextTexture } from './petalTextTexture';
 import { buildRose, BuiltRose } from './roseBuilder';
 import {
@@ -51,6 +58,11 @@ export const ANIMATION_STYLES: AnimationStyleOption[] = [
   { id: 'macro', name: 'Petal Drift', description: 'Close-up poetry sweep' },
   { id: 'spiral', name: 'Spiral Rise', description: 'Helix ascending from heart' },
   { id: 'heartbeat', name: 'Heartbeat', description: 'Tender pulsing hero frame' },
+  { id: 'halo', name: 'Halo Tilt', description: 'Overhead crown to hero arc' },
+  { id: 'waltz', name: 'Waltz', description: 'Figure-8 ballroom sway' },
+  { id: 'spotlight', name: 'Spotlight', description: 'Ribbon bow to starry crown' },
+  { id: 'pendulum', name: 'Pendulum', description: 'Soft arc across the blooms' },
+  { id: 'stardust', name: 'Stardust', description: 'Deep cosmic pull-back' },
 ];
 
 export const FLOWER_STYLES: FlowerStyleOption[] = [
@@ -108,12 +120,59 @@ const HEARTBEAT_KEYFRAMES: CameraKeyframe[] = [
   { t: 1.0, yaw: 0.0, elev: 0.06, dist: 10.45, targetY: -0.25, targetZ: 0.0, fov: 42 },
 ];
 
+const HALO_KEYFRAMES: CameraKeyframe[] = [
+  // Overhead mandala gaze descending gracefully over the circular crown
+  { t: 0.0, yaw: -0.35, elev: 0.94, dist: 7.4, targetY: 0.65, targetZ: 0.0, fov: 40 },
+  { t: 0.28, yaw: 0.65, elev: 0.86, dist: 8.6, targetY: 0.35, targetZ: 0.0, fov: 42 },
+  { t: 0.58, yaw: 1.55, elev: 0.48, dist: 9.8, targetY: 0.05, targetZ: 0.0, fov: 43 },
+  { t: 0.82, yaw: 2.35, elev: 0.24, dist: 10.4, targetY: -0.18, targetZ: 0.0, fov: 42 },
+  { t: 1.0, yaw: Math.PI, elev: 0.14, dist: 10.65, targetY: -0.24, targetZ: 0.0, fov: 42 },
+];
+
+const WALTZ_KEYFRAMES: CameraKeyframe[] = [
+  { t: 0.0, yaw: -0.58, elev: 0.12, dist: 8.8, targetY: 0.15, targetZ: 0.0, fov: 41 },
+  { t: 0.25, yaw: 0.52, elev: 0.32, dist: 9.4, targetY: 0.05, targetZ: 0.0, fov: 42 },
+  { t: 0.5, yaw: -0.48, elev: -0.04, dist: 9.9, targetY: -0.22, targetZ: 0.0, fov: 42 },
+  { t: 0.75, yaw: 0.42, elev: 0.22, dist: 10.2, targetY: -0.16, targetZ: 0.0, fov: 42 },
+  { t: 1.0, yaw: 0.0, elev: 0.1, dist: 10.55, targetY: -0.22, targetZ: 0.0, fov: 42 },
+];
+
+const SPOTLIGHT_KEYFRAMES: CameraKeyframe[] = [
+  // Low heroic reveal starting right at the golden ribbon & glowing heart
+  { t: 0.0, yaw: 0.14, elev: -0.36, dist: 5.0, targetY: -1.55, targetZ: 0.32, fov: 37 },
+  { t: 0.28, yaw: -0.18, elev: -0.16, dist: 6.1, targetY: -0.65, targetZ: 0.16, fov: 39 },
+  { t: 0.56, yaw: 0.22, elev: 0.14, dist: 7.4, targetY: 0.58, targetZ: 0.0, fov: 40 },
+  { t: 0.8, yaw: -0.08, elev: 0.34, dist: 9.3, targetY: 0.12, targetZ: 0.0, fov: 42 },
+  { t: 1.0, yaw: 0.0, elev: 0.08, dist: 10.65, targetY: -0.24, targetZ: 0.0, fov: 42 },
+];
+
+const PENDULUM_KEYFRAMES: CameraKeyframe[] = [
+  { t: 0.0, yaw: -0.82, elev: 0.14, dist: 9.8, targetY: -0.12, targetZ: 0.0, fov: 42 },
+  { t: 0.34, yaw: 0.78, elev: 0.18, dist: 9.6, targetY: -0.14, targetZ: 0.0, fov: 42 },
+  { t: 0.68, yaw: -0.66, elev: 0.12, dist: 10.1, targetY: -0.2, targetZ: 0.0, fov: 42 },
+  { t: 1.0, yaw: 0.0, elev: 0.1, dist: 10.55, targetY: -0.22, targetZ: 0.0, fov: 42 },
+];
+
+const STARDUST_KEYFRAMES: CameraKeyframe[] = [
+  // Intimate opening inside the crown widening into a sweeping deep-galaxy miniature
+  { t: 0.0, yaw: -0.18, elev: 0.44, dist: 3.6, targetY: 1.95, targetZ: 0.0, fov: 36 },
+  { t: 0.24, yaw: 0.28, elev: 0.24, dist: 7.2, targetY: 0.45, targetZ: 0.0, fov: 43 },
+  { t: 0.56, yaw: -0.32, elev: 0.14, dist: 16.8, targetY: -0.2, targetZ: 0.0, fov: 48 },
+  { t: 0.8, yaw: 0.16, elev: 0.1, dist: 14.2, targetY: -0.24, targetZ: 0.0, fov: 45 },
+  { t: 1.0, yaw: 0.0, elev: 0.08, dist: 10.85, targetY: -0.24, targetZ: 0.0, fov: 42 },
+];
+
 const STYLE_KEYFRAMES: Record<AnimationStyleId, CameraKeyframe[]> = {
   cinema: CINEMATIC_KEYFRAMES,
   orbit: ORBIT_KEYFRAMES,
   macro: MACRO_KEYFRAMES,
   spiral: SPIRAL_KEYFRAMES,
   heartbeat: HEARTBEAT_KEYFRAMES,
+  halo: HALO_KEYFRAMES,
+  waltz: WALTZ_KEYFRAMES,
+  spotlight: SPOTLIGHT_KEYFRAMES,
+  pendulum: PENDULUM_KEYFRAMES,
+  stardust: STARDUST_KEYFRAMES,
 };
 
 function createBacklightTexture(): THREE.CanvasTexture {
@@ -159,6 +218,15 @@ export class RoseBouquetEngine {
   private auraSprite: THREE.Sprite;
   private auraTexture: THREE.CanvasTexture;
   private auraMaterial: THREE.SpriteMaterial;
+  private envRenderTarget: THREE.WebGLRenderTarget;
+  private keyLight: THREE.DirectionalLight;
+  private rimLight: THREE.DirectionalLight;
+  private hemiLight: THREE.HemisphereLight;
+  private heartLight: THREE.PointLight;
+  private composer: EffectComposer | null = null;
+  private bokehPass: BokehPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private pbrTextures: BotanicalPbrTextures;
 
   private isSoftwareGl: boolean;
   private pixelRatio: number;
@@ -237,7 +305,9 @@ export class RoseBouquetEngine {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setClearColor(new THREE.Color(this.palette.backgroundHex), 1);
 
@@ -252,6 +322,42 @@ export class RoseBouquetEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(this.palette.backgroundHex);
     this.scene.fog = new THREE.FogExp2(this.palette.backgroundHex, 0.0085);
+
+    // Procedural studio environment map (RoomEnvironment) for realistic velvet sheen, dewy clearcoat & gold reflections
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    this.envRenderTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = this.envRenderTarget.texture;
+    this.scene.environmentIntensity = 0.56;
+    pmremGenerator.dispose();
+
+    // Balanced warm/cool 3-point studio lighting rig + soft shadow mapping
+    this.hemiLight = new THREE.HemisphereLight(
+      new THREE.Color('#9cb4ee'),
+      new THREE.Color(this.palette.roses.hero.velvet),
+      0.72,
+    );
+    this.scene.add(this.hemiLight);
+
+    this.keyLight = new THREE.DirectionalLight('#fff2e2', 2.85);
+    this.keyLight.position.set(5.4, 7.2, 6.2);
+    this.keyLight.castShadow = !this.isSoftwareGl;
+    this.keyLight.shadow.mapSize.width = 2048;
+    this.keyLight.shadow.mapSize.height = 2048;
+    this.keyLight.shadow.camera.near = 1.0;
+    this.keyLight.shadow.camera.far = 24.0;
+    const d = 4.8;
+    this.keyLight.shadow.camera.left = -d;
+    this.keyLight.shadow.camera.right = d;
+    this.keyLight.shadow.camera.top = d;
+    this.keyLight.shadow.camera.bottom = -d;
+    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.normalBias = 0.025;
+    this.keyLight.shadow.radius = 4.5;
+    this.scene.add(this.keyLight);
+
+    this.rimLight = new THREE.DirectionalLight('#b9d4ff', 1.45);
+    this.rimLight.position.set(-5.2, 4.6, -6.5);
+    this.scene.add(this.rimLight);
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
     this.camera.position.set(0.0, 0.85, 5.1);
@@ -276,9 +382,14 @@ export class RoseBouquetEngine {
     this.bouquetRoot.position.z = 0.45;
     this.scene.add(this.bouquetRoot);
 
-    this.petalTextTexture = getPetalTextTexture(
-      this.renderer.capabilities.getMaxAnisotropy(),
-    );
+    // Warm emissive bounce light inside the crystal heart illuminating the lower petals & stems
+    this.heartLight = new THREE.PointLight(new THREE.Color(this.palette.heart.glow), 2.4, 8.5, 2.0);
+    this.heartLight.position.set(0, RIBBON_WAIST_Y + 0.12, 0.42);
+    this.bouquetRoot.add(this.heartLight);
+
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    this.petalTextTexture = getPetalTextTexture(maxAniso);
+    this.pbrTextures = getBotanicalPbrTextures(maxAniso);
 
     this.rebuildFlowers();
 
@@ -316,6 +427,46 @@ export class RoseBouquetEngine {
     this.auraSprite.scale.set(15.0, 15.0, 1);
     this.auraSprite.renderOrder = -1;
     this.scene.add(this.auraSprite);
+
+    // Post-processing pipeline (GPU only): optical Depth of Field (BokehPass) + subtle emissive bloom + ACES output
+    if (!this.isSoftwareGl) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.setPixelRatio(this.pixelRatio);
+      this.composer.setSize(width, height);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+      const bokeh = new BokehPass(this.scene, this.camera, {
+        focus: 9.0,
+        aperture: 0.00105,
+        maxblur: 0.0048,
+      });
+      // Hide non-solid Points & Sprites ONLY during BokehPass depth pre-pass so stars/stipples don't write square depth quads
+      const origBokehRender = bokeh.render.bind(bokeh);
+      bokeh.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
+        const hidden: THREE.Object3D[] = [];
+        this.scene.traverse((obj) => {
+          if (obj.visible && (obj instanceof THREE.Points || obj instanceof THREE.Sprite)) {
+            obj.visible = false;
+            hidden.push(obj);
+          }
+        });
+        origBokehRender(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+        for (let i = 0; i < hidden.length; i++) {
+          hidden[i].visible = true;
+        }
+      };
+      this.bokehPass = bokeh;
+      this.composer.addPass(bokeh);
+
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.22,
+        0.38,
+        0.88,
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    }
 
     this.snapCameraToTimeline(this.timeline);
     this.updateAllSubsystems(0.016);
@@ -411,18 +562,31 @@ export class RoseBouquetEngine {
       }
     }
 
-    // Subtle breathing pulse on volumetric backlight aura (stronger lub-dub in Heartbeat style)
+    // Subtle breathing pulse on volumetric backlight aura (style-reactive)
     let auraPulse = 0.28 + 0.1 * Math.sin(this.elapsed * 0.8) + 0.12 * this.timeline;
     if (this.animationStyle === 'heartbeat') {
       const beatPhase = (this.elapsed * 0.92) % 1.0;
       const lub = Math.exp(-Math.pow((beatPhase - 0.12) * 15, 2));
       const dub = Math.exp(-Math.pow((beatPhase - 0.28) * 18, 2)) * 0.65;
       auraPulse = 0.24 + (lub + dub) * 0.34 + 0.1 * this.timeline;
+    } else if (this.animationStyle === 'stardust') {
+      auraPulse =
+        0.3 + 0.12 * Math.sin(this.elapsed * 1.15) + 0.06 * Math.sin(this.elapsed * 2.6) + 0.14 * this.timeline;
+    } else if (this.animationStyle === 'spotlight') {
+      auraPulse = 0.24 + 0.24 * smoothstep(0.1, 0.85, this.timeline) + 0.06 * Math.sin(this.elapsed * 0.9);
     }
     this.auraMaterial.opacity = auraPulse;
+    const heartReveal = smoothstep(0.68, 0.86, this.timeline);
+    this.heartLight.intensity = (1.6 + Math.max(0, Math.sin(this.elapsed * 2.8)) * 1.4) * heartReveal;
 
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer && this.bokehPass) {
+      const focusDist = this.camera.position.distanceTo(this.controls.target);
+      (this.bokehPass.uniforms as Record<string, THREE.IUniform>).focus.value = focusDist;
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
 
     // Throttle progress notifications to React UI (~15Hz max)
     const normProgress = this.getTimeline();
@@ -448,6 +612,7 @@ export class RoseBouquetEngine {
     // Style-responsive bouquet buoyancy & gentle pulse
     let floatAmp = 0.08;
     let swayAmp = 0.04;
+    let tiltZ = 0.0;
     let scalePulse = 1.0;
     if (this.animationStyle === 'heartbeat') {
       const beatPhase = (this.elapsed * 0.92) % 1.0;
@@ -456,9 +621,23 @@ export class RoseBouquetEngine {
       scalePulse = 1.0 + (lub + dub) * 0.036;
       floatAmp = 0.11;
       swayAmp = 0.065;
-    } else if (this.animationStyle === 'orbit' || this.animationStyle === 'spiral') {
+    } else if (this.animationStyle === 'orbit' || this.animationStyle === 'spiral' || this.animationStyle === 'halo') {
       floatAmp = 0.1;
       swayAmp = 0.025;
+    } else if (this.animationStyle === 'waltz') {
+      floatAmp = 0.14;
+      swayAmp = 0.09;
+      tiltZ = Math.sin(this.elapsed * 0.42) * 0.045;
+    } else if (this.animationStyle === 'pendulum') {
+      floatAmp = 0.075;
+      swayAmp = 0.05;
+      scalePulse = 1.0 + Math.sin(this.elapsed * 0.52) * 0.014;
+    } else if (this.animationStyle === 'spotlight') {
+      floatAmp = 0.055;
+      swayAmp = 0.02;
+    } else if (this.animationStyle === 'stardust') {
+      floatAmp = 0.12;
+      swayAmp = 0.055;
     } else if (this.animationStyle === 'macro') {
       floatAmp = 0.06;
       swayAmp = 0.055;
@@ -466,6 +645,7 @@ export class RoseBouquetEngine {
 
     this.bouquetRoot.position.y = Math.sin(this.elapsed * 0.72) * floatAmp;
     this.bouquetRoot.rotation.y = Math.sin(this.elapsed * 0.28) * swayAmp;
+    this.bouquetRoot.rotation.z = tiltZ;
     this.bouquetRoot.scale.setScalar(scalePulse);
 
     // Compute smooth rotational wind drag from manual orbiting or auto-camera rotation
@@ -549,6 +729,7 @@ export class RoseBouquetEngine {
         this.palette,
         this.pixelRatio,
         this.petalTextTexture,
+        this.pbrTextures,
         this.flowerStyle,
       );
       built.setTextEnabled(this.loveTextEnabled);
@@ -598,9 +779,11 @@ export class RoseBouquetEngine {
     const desiredFov = THREE.MathUtils.lerp(a.fov, b.fov, ease);
 
     const showcaseBlend =
-      this.animationStyle === 'orbit'
+      this.animationStyle === 'orbit' || this.animationStyle === 'halo'
         ? 1.0
-        : this.animationStyle === 'heartbeat'
+        : this.animationStyle === 'heartbeat' ||
+            this.animationStyle === 'waltz' ||
+            this.animationStyle === 'pendulum'
           ? 0.0
           : smoothstep(0.92, 1.0, tRaw);
 
@@ -612,6 +795,21 @@ export class RoseBouquetEngine {
         distBase -= (lub + dub) * 0.55;
         yaw += Math.sin(this.elapsed * 0.35) * 0.08;
         elev += Math.sin(this.elapsed * 0.25) * 0.05;
+      } else if (this.animationStyle === 'waltz') {
+        // Gentle figure-8 ballroom drift layered onto the waltz path
+        yaw += Math.sin(this.elapsed * 0.42) * 0.26;
+        elev += Math.sin(this.elapsed * 0.84) * 0.1;
+        distBase += Math.cos(this.elapsed * 0.42) * 0.32;
+      } else if (this.animationStyle === 'pendulum') {
+        // Continuous serene side-to-side museum arc
+        yaw += Math.sin(this.elapsed * 0.34) * 0.42;
+        elev += Math.cos(this.elapsed * 0.68) * 0.04;
+      } else if (this.animationStyle === 'halo') {
+        yaw += this.showcaseAngle * 0.72 + Math.sin(this.elapsed * 0.24) * 0.05;
+        elev += Math.sin(this.elapsed * 0.28) * 0.05;
+      } else if (this.animationStyle === 'stardust') {
+        yaw += this.showcaseAngle * 0.65 + Math.sin(this.elapsed * 0.24) * 0.06;
+        elev += Math.sin(this.elapsed * 0.19) * 0.05;
       } else if (this.animationStyle === 'macro') {
         yaw += this.showcaseAngle + Math.sin(this.elapsed * 0.38) * 0.08;
         elev += Math.sin(this.elapsed * 0.29) * 0.06;
@@ -631,14 +829,24 @@ export class RoseBouquetEngine {
     let requiredHalfW = THREE.MathUtils.lerp(2.15, 3.85, bouquetReveal);
     let requiredHalfH = THREE.MathUtils.lerp(1.9, 3.65, bouquetReveal);
 
-    if (this.animationStyle === 'orbit' || this.animationStyle === 'heartbeat') {
+    if (
+      this.animationStyle === 'orbit' ||
+      this.animationStyle === 'heartbeat' ||
+      this.animationStyle === 'waltz' ||
+      this.animationStyle === 'pendulum' ||
+      this.animationStyle === 'halo'
+    ) {
       bouquetReveal = 1.0;
       requiredHalfW = 3.85;
       requiredHalfH = 3.65;
-    } else if (this.animationStyle === 'spiral') {
+    } else if (this.animationStyle === 'spiral' || this.animationStyle === 'spotlight') {
       bouquetReveal = smoothstep(0.15, 0.45, tRaw);
       requiredHalfW = THREE.MathUtils.lerp(2.8, 3.85, bouquetReveal);
       requiredHalfH = THREE.MathUtils.lerp(2.3, 3.65, bouquetReveal);
+    } else if (this.animationStyle === 'stardust') {
+      bouquetReveal = smoothstep(0.12, 0.42, tRaw);
+      requiredHalfW = THREE.MathUtils.lerp(2.05, 4.1, bouquetReveal);
+      requiredHalfH = THREE.MathUtils.lerp(1.85, 3.85, bouquetReveal);
     } else if (this.animationStyle === 'macro') {
       bouquetReveal = smoothstep(0.68, 0.9, tRaw);
       requiredHalfW = THREE.MathUtils.lerp(1.95, 3.85, bouquetReveal);
@@ -714,6 +922,8 @@ export class RoseBouquetEngine {
     this.galaxy.updatePalette(this.palette);
     this.atmosphere.updatePalette(this.palette);
     this.auraMaterial.color.set(this.palette.roses.hero.mid);
+    this.hemiLight.groundColor.set(this.palette.roses.hero.velvet);
+    this.heartLight.color.set(this.palette.heart.glow);
   }
 
   public setLoveTextVisible(visible: boolean) {
@@ -754,17 +964,33 @@ export class RoseBouquetEngine {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
+    if (this.composer) {
+      this.composer.setPixelRatio(1);
+      this.composer.setSize(width, height);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.resolution.set(width, height);
+    }
     this.applyPixelRatioToScene(pixelScale);
     if (!this.userHasOrbited) {
       this.snapCameraToTimeline(this.timeline);
     }
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer && this.bokehPass) {
+      (this.bokehPass.uniforms as Record<string, THREE.IUniform>).focus.value =
+        this.camera.position.distanceTo(this.controls.target);
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   public restoreDisplayResolution() {
     if (this.disposed) return;
     this.isExportResizing = false;
     this.renderer.setPixelRatio(this.pixelRatio);
+    if (this.composer) {
+      this.composer.setPixelRatio(this.pixelRatio);
+    }
     this.applyPixelRatioToScene(this.pixelRatio);
     this.handleResize();
   }
@@ -776,6 +1002,12 @@ export class RoseBouquetEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    if (this.composer) {
+      this.composer.setSize(width, height);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.resolution.set(width, height);
+    }
     if (!this.userHasOrbited) {
       this.snapCameraToTimeline(this.timeline);
     }
@@ -798,6 +1030,10 @@ export class RoseBouquetEngine {
     this.atmosphere.dispose();
     this.auraTexture.dispose();
     this.auraMaterial.dispose();
+    this.envRenderTarget.dispose();
+    this.bokehPass?.dispose();
+    this.bloomPass?.dispose();
+    this.composer?.dispose();
     this.controls.dispose();
     this.renderer.dispose();
 

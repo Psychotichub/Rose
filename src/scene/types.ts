@@ -1,6 +1,16 @@
 export type PaletteId = 'crimson' | 'sapphire' | 'champagne' | 'autumn';
 
-export type AnimationStyleId = 'cinema' | 'orbit' | 'macro' | 'spiral' | 'heartbeat';
+export type AnimationStyleId =
+  | 'cinema'
+  | 'orbit'
+  | 'macro'
+  | 'spiral'
+  | 'heartbeat'
+  | 'halo'
+  | 'waltz'
+  | 'spotlight'
+  | 'pendulum'
+  | 'stardust';
 
 export interface AnimationStyleOption {
   id: AnimationStyleId;

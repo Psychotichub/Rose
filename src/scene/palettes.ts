@@ -653,6 +653,6 @@ export const ROSE_BOUQUET_PLACEMENTS: RosePlacement[] = [
   }),
 ];
 
-export function getPlacementsForFlower(flowerStyle: FlowerStyleId): RosePlacement[] {
-  return flowerStyle === 'rose' ? ROSE_BOUQUET_PLACEMENTS : ROSE_PLACEMENTS;
+export function getPlacementsForFlower(_flowerStyle: FlowerStyleId): RosePlacement[] {
+  return ROSE_BOUQUET_PLACEMENTS;
 }

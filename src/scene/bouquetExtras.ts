@@ -118,6 +118,32 @@ export function buildRibbonAndHeart(
   const group = new THREE.Group();
   group.position.set(0, RIBBON_WAIST_Y, -0.45);
 
+  // --- Sculpted Procedural Brushed-Gold Satin Collar Band (PBR + subtle emissive) ---
+  const collarProfile = [
+    new THREE.Vector2(0.455, -0.17),
+    new THREE.Vector2(0.482, -0.11),
+    new THREE.Vector2(0.468, 0.0),
+    new THREE.Vector2(0.482, 0.11),
+    new THREE.Vector2(0.455, 0.17),
+  ];
+  const collarGeo = new THREE.LatheGeometry(collarProfile, 36);
+  collarGeo.computeVertexNormals();
+  const collarMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(palette.ribbon.gold),
+    metalness: 0.92,
+    roughness: 0.24,
+    clearcoat: 0.68,
+    clearcoatRoughness: 0.18,
+    emissive: new THREE.Color(palette.ribbon.shadow),
+    emissiveIntensity: 0.24,
+    side: THREE.DoubleSide,
+  });
+  const collarMesh = new THREE.Mesh(collarGeo, collarMat);
+  collarMesh.castShadow = true;
+  collarMesh.receiveShadow = true;
+  collarMesh.renderOrder = 2;
+  group.add(collarMesh);
+
   // --- Ribbon Bow ---
   const ribPos: number[] = [];
   const ribCol: number[] = [];
@@ -328,10 +354,46 @@ export function buildRibbonAndHeart(
   heartPoints.renderOrder = 5;
   group.add(heartPoints);
 
+  // Sculpted beveled 3D crystalline heart jewel core seated flush on the front bow knot
+  const heartShape = new THREE.Shape();
+  heartShape.moveTo(0, -0.24);
+  heartShape.bezierCurveTo(-0.34, -0.02, -0.36, 0.24, -0.16, 0.26);
+  heartShape.bezierCurveTo(-0.04, 0.27, 0.0, 0.15, 0.0, 0.12);
+  heartShape.bezierCurveTo(0.0, 0.15, 0.04, 0.27, 0.16, 0.26);
+  heartShape.bezierCurveTo(0.36, 0.24, 0.34, -0.02, 0, -0.24);
+  const heartCoreGeo = new THREE.ExtrudeGeometry(heartShape, {
+    depth: 0.09,
+    bevelEnabled: true,
+    bevelThickness: 0.055,
+    bevelSize: 0.04,
+    bevelSegments: 4,
+    curveSegments: 18,
+  });
+  heartCoreGeo.center();
+  heartCoreGeo.computeVertexNormals();
+  const heartCoreMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(palette.heart.core),
+    metalness: 0.16,
+    roughness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    emissive: new THREE.Color(palette.heart.glow),
+    emissiveIntensity: 1.35,
+  });
+  const heartCoreMesh = new THREE.Mesh(heartCoreGeo, heartCoreMat);
+  heartCoreMesh.position.set(0, 0.05, frontZ + 0.23);
+  heartCoreMesh.scale.setScalar(0.92);
+  heartCoreMesh.castShadow = true;
+  heartCoreMesh.receiveShadow = true;
+  heartCoreMesh.renderOrder = 3;
+  group.add(heartCoreMesh);
+
   const updatePalette = (nextPalette: BouquetPalette) => {
     const ns = new THREE.Color(nextPalette.ribbon.shadow);
     const ng = new THREE.Color(nextPalette.ribbon.gold);
     const nh = new THREE.Color(nextPalette.ribbon.highlight);
+    collarMat.color.copy(ng);
+    collarMat.emissive.copy(ns);
     const rColAttr = ribGeo.getAttribute('aColor') as THREE.BufferAttribute;
     for (let i = 0; i < ribShadeMeta.length; i++) {
       const sh = ribShadeMeta[i];
@@ -343,6 +405,8 @@ export function buildRibbonAndHeart(
     const nc = new THREE.Color(nextPalette.heart.core);
     const ngl = new THREE.Color(nextPalette.heart.glow);
     const nr = new THREE.Color(nextPalette.heart.rim);
+    heartCoreMat.color.copy(nc);
+    heartCoreMat.emissive.copy(ngl);
     const hColAttr = heartGeo.getAttribute('aColor') as THREE.BufferAttribute;
     for (let i = 0; i < heartShadeMeta.length; i++) {
       const sh = heartShadeMeta[i];
@@ -367,9 +431,13 @@ export function buildRibbonAndHeart(
     const gentleScale = THREE.MathUtils.lerp(0.65, 1.0, ribReveal);
     group.scale.setScalar(gentleScale);
 
-    // Subtle heartbeat glow on heart jewel
-    const pulse = 1.0 + Math.sin(elapsed * 2.8) * 0.045;
+    // Subtle heartbeat glow on heart jewel (both crystal core & sparkle halo)
+    const beat = Math.sin(elapsed * 2.8);
+    const pulse = 1.0 + beat * 0.045;
     heartPoints.scale.setScalar(pulse * THREE.MathUtils.lerp(0.4, 1.0, heartReveal));
+    heartCoreMesh.scale.setScalar(0.92 * pulse * THREE.MathUtils.lerp(0.35, 1.0, heartReveal));
+    heartCoreMesh.visible = heartReveal > 0.02;
+    heartCoreMat.emissiveIntensity = (1.1 + Math.max(0, beat) * 0.65) * heartReveal;
 
     ribMat.uniforms.uTime.value = elapsed;
     ribMat.uniforms.uReveal.value = ribReveal;
@@ -381,8 +449,12 @@ export function buildRibbonAndHeart(
   const dispose = () => {
     ribGeo.dispose();
     heartGeo.dispose();
+    collarGeo.dispose();
+    heartCoreGeo.dispose();
     ribMat.dispose();
     heartMat.dispose();
+    collarMat.dispose();
+    heartCoreMat.dispose();
   };
 
   return { group, updatePalette, updateState, dispose };
@@ -975,7 +1047,7 @@ export function buildAtmosphere(
   haloPts.renderOrder = 3;
   group.add(haloPts);
 
-  // 3. Soft drifting fallen rose petals floating gently through the dark void
+  // 3. Soft drifting curved PBR velvet fallen rose petals floating gently through the dark void
   const petalGroup = new THREE.Group();
   const petalShape = new THREE.Shape();
   petalShape.moveTo(0, -0.14);
@@ -983,11 +1055,29 @@ export function buildAtmosphere(
   petalShape.quadraticCurveTo(0, 0.12, -0.06, 0.16);
   petalShape.bezierCurveTo(-0.18, 0.08, -0.14, -0.08, 0, -0.14);
 
-  const petalGeo = new THREE.ShapeGeometry(petalShape, 8);
-  const petalMat = new THREE.MeshBasicMaterial({
+  const petalGeo = new THREE.ShapeGeometry(petalShape, 10);
+  // Gently cup the drifting petal geometry so lighting & velvet sheen catch real 3D curvature
+  const fpPos = petalGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < fpPos.count; i++) {
+    const px = fpPos.getX(i);
+    const py = fpPos.getY(i);
+    const cup = (px * px * 2.4 - py * py * 1.1) * 0.42;
+    fpPos.setZ(i, cup);
+  }
+  fpPos.needsUpdate = true;
+  petalGeo.computeVertexNormals();
+
+  const petalMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(palette.roses.hero.mid),
+    roughness: 0.66,
+    metalness: 0.0,
+    sheen: 0.92,
+    sheenRoughness: 0.44,
+    sheenColor: new THREE.Color(palette.roses.hero.outer),
+    emissive: new THREE.Color(palette.roses.hero.mid),
+    emissiveIntensity: 0.28,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.82,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -1032,6 +1122,8 @@ export function buildAtmosphere(
     }
     haloColAttr.needsUpdate = true;
     petalMat.color.set(nextPalette.roses.hero.mid);
+    petalMat.sheenColor.set(nextPalette.roses.hero.outer);
+    petalMat.emissive.set(nextPalette.roses.hero.mid);
   };
 
   const updateState = (timeline: number, elapsed: number, delta: number) => {
