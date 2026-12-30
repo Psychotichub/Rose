@@ -7,12 +7,15 @@ const GOLDEN_ANGLE = 2.399963229728653;
 function flowerAnimCode(style: FlowerStyleId): number {
   switch (style) {
     case 'lotus':
+    case 'camellia':
       return 1;
     case 'tulip':
       return 2;
     case 'lily':
+    case 'hibiscus':
       return 3;
     case 'sakura':
+    case 'carnation':
       return 4;
     default:
       return 0;
@@ -246,6 +249,191 @@ function evaluatePetalPoint(
     const cosT = Math.cos(tilt);
     const sinT = Math.sin(tilt);
     const yRot = yLocal * cosT - zLocal * sinT - 0.06;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'peony') {
+    const pJitter1 = hash1(seed * 41.7 + petalIndex * 16.3) * 2 - 1;
+    const pJitter2 = hash1(seed * 27.3 + petalIndex * 19.7) * 2 - 1;
+    const pJitter3 = hash1(seed * 13.1 + petalIndex * 8.9) * 2 - 1;
+    const angle = petalIndex * GOLDEN_ANGLE + seed * 1.15 + pJitter1 * 0.12;
+
+    // Lush cloud-like rounded peony bomb: dense curved inner ruffles cupped inside silky guard petals
+    const budTilt = -0.14 + Math.pow(petalT, 1.2) * 0.28 + pJitter2 * 0.03;
+    const openTilt =
+      0.08 + Math.pow(petalT, 1.05) * 0.84 * (0.42 + 0.58 * bloom) + pJitter2 * 0.06 * bloom;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth =
+      THREE.MathUtils.lerp(0.22, 0.44, Math.pow(petalT, 0.72)) * (0.94 + pJitter3 * 0.08);
+    const petalLength =
+      THREE.MathUtils.lerp(0.4, 0.78, Math.pow(petalT, 0.65)) * (0.95 + pJitter2 * 0.07);
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v * 0.96) * Math.PI * 0.92), 0.56) *
+      (0.32 + 0.78 * Math.pow(v, 0.4));
+    const scallop =
+      0.036 * Math.abs(Math.sin(u * Math.PI * 2.2 + petalIndex * 0.7)) * Math.pow(v, 3.0);
+
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * (v - scallop);
+
+    const cupZ =
+      0.26 * u * u * (0.35 + 0.65 * Math.sin(v * Math.PI * 0.82));
+    const pleat =
+      0.042 * Math.sin(u * 6.5 + petalIndex * 2.4 + seed) * Math.pow(v, 1.45) * (0.55 + 0.45 * bloom);
+    const bowlCurve = -0.24 * (1.0 - petalT * 0.35) * Math.pow(v, 2.05) * (1.0 - bloom * 0.35);
+    const lipSoft = Math.pow(Math.max(0, (v - 0.72) / 0.28), 2.0) * 0.14 * bloom * petalT;
+    const radialBase =
+      THREE.MathUtils.lerp(0.035, 0.155, petalT) + bloom * THREE.MathUtils.lerp(0.01, 0.09, petalT);
+
+    const zLocal = radialBase - cupZ + pleat + bowlCurve + lipSoft + surfaceOffset;
+    const yLocal = pyLocal - Math.pow(petalT, 1.4) * 0.1 * bloom;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT + (1.0 - petalT) * 0.1 - 0.1;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'camellia') {
+    // Symmetrical porcelain-smooth imbricated rosette radiating in crisp geometric tiers
+    const tiers = petalCount >= 26 ? 5 : 4;
+    const perTier = Math.max(5, Math.round(petalCount / tiers));
+    const tierIdx = Math.min(tiers - 1, Math.floor(petalIndex / perTier));
+    const tierFrac = tiers > 1 ? tierIdx / (tiers - 1) : 0;
+    const idxInTier = petalIndex % perTier;
+    const pJitter1 = hash1(seed * 31.1 + petalIndex * 9.7) * 2 - 1;
+    const pJitter2 = hash1(seed * 19.3 + petalIndex * 15.1) * 2 - 1;
+    const angle =
+      (idxInTier / perTier) * Math.PI * 2 +
+      tierIdx * (Math.PI / perTier) +
+      seed * 0.45 +
+      pJitter1 * 0.025;
+
+    const budTilt = 0.02 + tierFrac * 0.22 + pJitter2 * 0.012;
+    const openTilt =
+      0.1 + Math.pow(tierFrac, 0.92) * 0.86 * (0.42 + 0.58 * bloom) + pJitter2 * 0.02 * bloom;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth = THREE.MathUtils.lerp(0.19, 0.37, tierFrac);
+    const petalLength = THREE.MathUtils.lerp(0.36, 0.72, tierFrac);
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v * 0.96) * Math.PI * 0.94), 0.58) *
+      (0.36 + 0.74 * Math.pow(v, 0.36));
+
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * v;
+
+    // Smooth glossy camellia spoon-cup with clean gentle outward rim
+    const cupZ = 0.22 * u * u * (0.3 + 0.7 * Math.sin(v * Math.PI * 0.85));
+    const softBow = Math.sin(v * Math.PI) * 0.065;
+    const radialBase = THREE.MathUtils.lerp(0.032, 0.16, tierFrac);
+
+    const zLocal = radialBase + softBow - cupZ + surfaceOffset;
+    const yLocal = pyLocal - tierFrac * 0.08 * bloom;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT + (1.0 - tierFrac) * 0.08 - 0.08;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'carnation') {
+    const pJitter1 = hash1(seed * 47.3 + petalIndex * 13.1) * 2 - 1;
+    const pJitter2 = hash1(seed * 29.1 + petalIndex * 22.3) * 2 - 1;
+    const pJitter3 = hash1(seed * 17.3 + petalIndex * 7.9) * 2 - 1;
+    const angle = petalIndex * GOLDEN_ANGLE + seed * 0.9 + pJitter1 * 0.11;
+
+    // Classic ruffled florist carnation emerging upright from a tight calyx cup
+    const budTilt = 0.04 + Math.pow(petalT, 1.15) * 0.24 + pJitter2 * 0.025;
+    const openTilt =
+      0.14 + Math.pow(petalT, 0.95) * 0.74 * (0.4 + 0.6 * bloom) + pJitter2 * 0.055 * bloom;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth =
+      THREE.MathUtils.lerp(0.18, 0.34, Math.pow(petalT, 0.72)) * (0.94 + pJitter3 * 0.08);
+    const petalLength =
+      THREE.MathUtils.lerp(0.42, 0.76, Math.pow(petalT, 0.62)) * (0.95 + pJitter2 * 0.06);
+    // Fan-shaped clove petal flaring broadly toward the serrated "pinked" tip
+    const widthProfile = 0.22 + 0.86 * Math.pow(v, 0.62);
+    const pinkedEdge =
+      0.085 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3.5 + petalIndex * 0.5)), 0.7) * Math.pow(v, 3.6);
+
+    const px = u * baseWidth * widthProfile;
+    const pyLocal = petalLength * (v - pinkedEdge);
+
+    // Signature crisp crinkled ruffle pleats across the upper half of every petal
+    const crinkle =
+      (0.024 + 0.062 * Math.pow(v, 1.45)) *
+      Math.sin(u * 9.5 + petalIndex * 3.1 + seed) *
+      (0.45 + 0.55 * bloom);
+    const cupZ = 0.18 * u * u * (0.35 + 0.65 * v);
+    const upperFlare = Math.pow(Math.max(0, (v - 0.52) / 0.48), 1.8) * 0.2 * bloom * petalT;
+    const radialBase = THREE.MathUtils.lerp(0.025, 0.095, petalT);
+
+    const zLocal = radialBase - cupZ + crinkle + upperFlare + surfaceOffset;
+    const yLocal = pyLocal - 0.06;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT + (1.0 - petalT) * 0.07 - 0.08;
+    const zRot = yLocal * sinT + zLocal * cosT;
+
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    out.set(px * cosA + zRot * sinA, yRot, -px * sinA + zRot * cosA);
+    return;
+  }
+
+  if (flowerStyle === 'hibiscus') {
+    // Iconic 5-petal velvety overlapping trumpet swirl with scalloped gently waved rims
+    const pJitter1 = hash1(seed * 35.9 + petalIndex * 11.7) * 2 - 1;
+    const pJitter2 = hash1(seed * 23.1 + petalIndex * 17.9) * 2 - 1;
+    const angle = (petalIndex / Math.max(1, petalCount)) * Math.PI * 2 + seed * 0.5 + pJitter1 * 0.04;
+
+    const budTilt = 0.14 + pJitter2 * 0.02;
+    const openTilt = 0.86 + pJitter2 * 0.045 * bloom;
+    const tilt = THREE.MathUtils.lerp(budTilt, openTilt, bloom);
+
+    const baseWidth = 0.48 * (0.96 + pJitter1 * 0.05);
+    const petalLength = 0.82 * (0.96 + pJitter2 * 0.05);
+    // Broad rounded fan-trumpet silhouette slightly swirling on one edge
+    const widthProfile =
+      Math.pow(Math.sin(Math.min(1, v * 0.94) * Math.PI * 0.92), 0.58) *
+      (0.24 + 0.86 * Math.pow(v, 0.52));
+    const swirlBias = u * 0.045 * Math.pow(v, 1.4);
+    const scallopWave =
+      0.03 * Math.sin(u * 5.2 + petalIndex * 1.4) * Math.pow(v, 2.4) * bloom;
+
+    const px = (u * baseWidth * widthProfile) + swirlBias;
+    const pyLocal = petalLength * v;
+
+    // Graceful trumpet funnel curving upward at center and flaring smoothly outward at lip
+    const funnelCup = 0.22 * u * u * (0.4 + 0.6 * v);
+    const reflexLip = Math.pow(v, 2.2) * (0.08 + 0.34 * bloom);
+    const radialBase = 0.04 + (petalIndex % 2) * 0.015;
+
+    const zLocal = radialBase - funnelCup + reflexLip + scallopWave + surfaceOffset;
+    const yLocal = pyLocal - 0.06;
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const yRot = yLocal * cosT - zLocal * sinT - 0.08;
     const zRot = yLocal * sinT + zLocal * cosT;
 
     const cosA = Math.cos(angle);
@@ -731,6 +919,28 @@ function evaluateLeafBladePoint(
     archDrop = Math.pow(v, 2.0) * 0.26 * leafLen;
     fwd = v * leafLen * 0.88;
     cup = Math.abs(u) * 0.065 * leafLen;
+  } else if (flowerStyle === 'peony' || flowerStyle === 'camellia') {
+    // Glossy broad elliptical foliage cradling the lush rounded bloom
+    wShape = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.62) * 1.12;
+    rise = v * leafLen * 0.44;
+    archDrop = Math.pow(v, 1.95) * 0.28 * leafLen;
+    fwd = v * leafLen * 0.9;
+    cup = u * u * 0.09 * leafLen;
+  } else if (flowerStyle === 'carnation') {
+    // Slender silvery-arched grass-like carnation blade
+    wShape = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.88) * 0.56;
+    rise = v * leafLen * 0.62;
+    archDrop = Math.pow(v, 2.0) * 0.46 * leafLen;
+    fwd = v * leafLen * 0.92;
+    cup = Math.abs(u) * 0.075 * leafLen;
+  } else if (flowerStyle === 'hibiscus') {
+    // Broad glossy serrated tropical hibiscus leaf
+    const serration = 1.0 + 0.1 * Math.sin(v * Math.PI * 10.0);
+    wShape = Math.pow(Math.sin(Math.min(1, v * 0.96) * Math.PI), 0.65) * 1.18 * serration;
+    rise = v * leafLen * 0.38;
+    archDrop = Math.pow(v, 1.9) * 0.24 * leafLen;
+    fwd = v * leafLen * 0.92;
+    cup = Math.abs(u) * 0.06 * leafLen;
   } else {
     // Classic serrated rose leaflet with crisp pointed tip and subtle fold
     const serration = 1.0 + 0.12 * Math.sin(v * Math.PI * 12.0);
@@ -787,7 +997,21 @@ export function buildRose(
             ? placement.isHero
               ? 15
               : 10
-            : placement.petalCount;
+            : flowerStyle === 'peony'
+              ? placement.isHero
+                ? 34
+                : 24
+              : flowerStyle === 'camellia'
+                ? placement.isHero
+                  ? 30
+                  : 22
+                : flowerStyle === 'carnation'
+                  ? placement.isHero
+                    ? 28
+                    : 20
+                  : flowerStyle === 'hibiscus'
+                    ? 5
+                    : placement.petalCount;
   const maxOpen = placement.maxOpenness;
   const seed = placement.seed;
 
@@ -999,7 +1223,13 @@ export function buildRose(
   const rimColorMix: number[] = [];
 
   const densityBoost =
-    flowerStyle === 'tulip' ? 1.55 : flowerStyle === 'lily' ? 1.45 : flowerStyle === 'sakura' ? 1.25 : 1.0;
+    flowerStyle === 'tulip' || flowerStyle === 'hibiscus'
+      ? 1.55
+      : flowerStyle === 'lily'
+        ? 1.45
+        : flowerStyle === 'sakura'
+          ? 1.25
+          : 1.0;
   const bodyDotsPerPetal = Math.round((placement.isHero ? 260 : 120) * densityBoost);
   const rimDotsPerPetal = Math.round((placement.isHero ? 88 : 44) * Math.min(1.25, densityBoost));
   let counter = seed * 997;
@@ -1165,10 +1395,17 @@ export function buildRose(
   headGroup.rotation.set(...placement.rotation);
   headGroup.scale.setScalar(placement.scale);
 
-  // Delicate luminous golden stamen crown for Lotus, Lily, and Sakura blossoms
+  // Delicate luminous golden stamen crown for Lotus, Lily, Sakura, Peony, Camellia, and Hibiscus blossoms
   let stamenGeo: THREE.BufferGeometry | null = null;
   let stamenMat: THREE.ShaderMaterial | null = null;
-  if (flowerStyle === 'lotus' || flowerStyle === 'lily' || flowerStyle === 'sakura') {
+  if (
+    flowerStyle === 'lotus' ||
+    flowerStyle === 'lily' ||
+    flowerStyle === 'sakura' ||
+    flowerStyle === 'peony' ||
+    flowerStyle === 'camellia' ||
+    flowerStyle === 'hibiscus'
+  ) {
     const stPos: number[] = [];
     const stGrowth: number[] = [];
     const stSize: number[] = [];
@@ -1178,19 +1415,64 @@ export function buildRose(
     const goldMid = new THREE.Color(palette.ribbon.gold);
     const goldHi = new THREE.Color(palette.ribbon.highlight);
 
-    if (flowerStyle === 'lotus') {
-      const count = placement.isHero ? 140 : 88;
+    if (flowerStyle === 'lotus' || flowerStyle === 'peony' || flowerStyle === 'camellia') {
+      const count = placement.isHero
+        ? flowerStyle === 'lotus'
+          ? 140
+          : 82
+        : flowerStyle === 'lotus'
+          ? 88
+          : 54;
       for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + hash1(seed + i) * 0.3;
-        const r = 0.055 + hash1(seed + i * 3.1) * 0.135;
-        const h = 0.11 + Math.cos(r * 6.4) * 0.055 + hash1(seed + i * 7.2) * 0.095;
+        const a = (i / count) * Math.PI * 2 + hash1(seed + i) * 0.35;
+        const spread = flowerStyle === 'peony' ? 0.12 : flowerStyle === 'camellia' ? 0.095 : 0.135;
+        const r = 0.04 + hash1(seed + i * 3.1) * spread;
+        const h =
+          (flowerStyle === 'lotus' ? 0.11 : 0.14) +
+          Math.cos(r * 6.4) * 0.055 +
+          hash1(seed + i * 7.2) * 0.09;
         stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
         stGrowth.push(0.25 + hash1(i * 1.9) * 0.35);
-        stSize.push(0.046 + hash1(i * 4.3) * 0.034);
+        stSize.push(0.044 + hash1(i * 4.3) * 0.032);
         stSeed.push(hash1(i * 9.1));
         const sh = 0.72 + hash1(i * 2.7) * 0.28;
         stShade.push(sh);
         _tmpCol.copy(goldMid).lerp(goldHi, sh * 0.8);
+        stCol.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+      }
+    } else if (flowerStyle === 'hibiscus') {
+      // Iconic projecting central golden stamen column tipped with clustered anthers
+      const coreSegs = 20;
+      for (let k = 0; k < coreSegs; k++) {
+        const t = k / (coreSegs - 1);
+        const h = 0.04 + t * 0.72;
+        const rad = THREE.MathUtils.lerp(0.036, 0.018, t);
+        const ring = k >= coreSegs - 3 ? 5 : 3;
+        for (let r = 0; r < ring; r++) {
+          const a = (r / ring) * Math.PI * 2 + t * 4.2 + seed;
+          stPos.push(Math.cos(a) * rad, h, Math.sin(a) * rad);
+          stGrowth.push(t * 0.48);
+          stSize.push(k >= coreSegs - 2 ? 0.078 : 0.042);
+          stSeed.push(hash1(k * 7 + r));
+          const sh = k >= coreSegs - 2 ? 1.0 : 0.55 + t * 0.35;
+          stShade.push(sh);
+          _tmpCol.copy(goldMid).lerp(goldHi, sh * 0.9);
+          stCol.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
+        }
+      }
+      // Pollen anthers clustered around the upper third of the column
+      const anthers = placement.isHero ? 36 : 24;
+      for (let i = 0; i < anthers; i++) {
+        const t = 0.56 + hash1(seed + i * 2.3) * 0.4;
+        const a = hash1(seed + i * 7.7) * Math.PI * 2;
+        const r = 0.05 + hash1(seed + i * 4.1) * 0.065;
+        const h = 0.04 + t * 0.72;
+        stPos.push(Math.cos(a) * r, h, Math.sin(a) * r);
+        stGrowth.push(0.32 + t * 0.32);
+        stSize.push(0.056 + hash1(i * 5.9) * 0.025);
+        stSeed.push(hash1(i * 11.3));
+        stShade.push(0.95);
+        _tmpCol.copy(goldMid).lerp(goldHi, 0.92);
         stCol.push(_tmpCol.r, _tmpCol.g, _tmpCol.b);
       }
     } else if (flowerStyle === 'lily') {
@@ -1886,9 +2168,21 @@ export function buildRose(
 
     // Subtle organic breathing sway + gentle wind nod/twist inertia tuned per flower species
     const swayFreq =
-      flowerStyle === 'sakura' ? 1.25 : flowerStyle === 'lily' ? 1.05 : flowerStyle === 'lotus' ? 0.65 : 0.85;
+      flowerStyle === 'sakura' || flowerStyle === 'carnation'
+        ? 1.25
+        : flowerStyle === 'lily' || flowerStyle === 'hibiscus'
+          ? 1.05
+          : flowerStyle === 'lotus' || flowerStyle === 'camellia'
+            ? 0.65
+            : 0.85;
     const swayScale =
-      flowerStyle === 'tulip' ? 1.25 : flowerStyle === 'sakura' ? 1.15 : flowerStyle === 'lotus' ? 0.78 : 1.0;
+      flowerStyle === 'tulip'
+        ? 1.25
+        : flowerStyle === 'sakura' || flowerStyle === 'hibiscus'
+          ? 1.15
+          : flowerStyle === 'lotus' || flowerStyle === 'peony'
+            ? 0.82
+            : 1.0;
     const sway = Math.sin(elapsed * swayFreq + seed * 1.7) * (0.028 + 0.032 * windStrength) * swayScale;
     const windPitch = windZ * 0.095 * swayScale;
     const windRoll = -windX * 0.11 * swayScale;

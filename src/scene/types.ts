@@ -19,7 +19,16 @@ export interface AnimationStyleOption {
   description: string;
 }
 
-export type FlowerStyleId = 'rose' | 'lotus' | 'tulip' | 'lily' | 'sakura';
+export type FlowerStyleId =
+  | 'rose'
+  | 'lotus'
+  | 'tulip'
+  | 'lily'
+  | 'sakura'
+  | 'peony'
+  | 'camellia'
+  | 'carnation'
+  | 'hibiscus';
 
 export interface FlowerStyleOption {
   id: FlowerStyleId;

@@ -68,9 +68,13 @@ export const ANIMATION_STYLES: AnimationStyleOption[] = [
 
 export const FLOWER_STYLES: FlowerStyleOption[] = [
   { id: 'rose', name: 'Rose', description: 'Velvet spiral unfurling bloom' },
-  { id: 'lotus', name: 'Lotus', description: 'Tiered serene water blossom' },
+  { id: 'peony', name: 'Peony', description: 'Lush ruffled cloud of romance' },
   { id: 'tulip', name: 'Tulip', description: 'Tall sculpted goblet chalice' },
+  { id: 'camellia', name: 'Camellia', description: 'Porcelain rosette of devotion' },
+  { id: 'carnation', name: 'Carnation', description: 'Scalloped petals of deep love' },
+  { id: 'hibiscus', name: 'Hibiscus', description: 'Velvet trumpet of passion' },
   { id: 'lily', name: 'Lily', description: 'Star-burst reflexed petals' },
+  { id: 'lotus', name: 'Lotus', description: 'Tiered serene water blossom' },
   { id: 'sakura', name: 'Sakura', description: 'Fluttering cherry blossom' },
 ];
 

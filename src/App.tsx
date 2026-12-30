@@ -928,7 +928,7 @@ export default function App() {
         {/* Clean Flower Style Popover (no backdrop-filter over WebGL) */}
         {dockOpen && flowerOpen && !isRecording && (
           <div
-            className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,300px)] rounded-2xl border border-white/14 p-3.5 text-left shadow-2xl"
+            className="pointer-events-auto absolute bottom-full mb-3 w-[min(92vw,320px)] sm:w-[440px] rounded-2xl border border-white/14 p-3.5 text-left shadow-2xl"
             style={{ backgroundColor: 'rgba(14, 8, 16, 0.96)' }}
             role="dialog"
             aria-label="Flower style"
@@ -944,7 +944,7 @@ export default function App() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-2.5 flex flex-col gap-1.5">
+            <div className="mt-2.5 grid max-h-[55vh] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
               {FLOWER_STYLES.map((flower) => {
                 const isSelected = flower.id === flowerStyle;
                 return (
